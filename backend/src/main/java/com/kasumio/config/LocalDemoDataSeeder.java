@@ -40,11 +40,11 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Shared approved demo organization for recruiter
-        Organization demoOrg = organizationRepository.findByNameIgnoreCase("Kasumio Demo Org")
+        // Shared approved organization for recruiter
+        Organization demoOrg = organizationRepository.findByNameIgnoreCase("Kasumio Organization")
                 .orElseGet(() -> {
                     Organization org = new Organization();
-                    org.setName("Kasumio Demo Org");
+                    org.setName("Kasumio Organization");
                     org.setType(OrganizationType.COMPANY);
                     org.setWebsite("https://kasumio.com");
                     org.setApprovalStatus(OrganizationApprovalStatus.APPROVED);
@@ -62,11 +62,11 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
             userRepository.save(admin);
         }
 
-        // 2. Clean recruiter demo account - 0 opportunities, 0 candidates
+        // 2. Clean recruiter account - 0 opportunities, 0 candidates
         if (userRepository.findByEmail("recruiter@kasumio.com").isEmpty()) {
             User recruiter = new User();
             recruiter.setEmail("recruiter@kasumio.com");
-            recruiter.setFullName("Recruiter Demo");
+            recruiter.setFullName("Recruiter");
             recruiter.setPasswordHash(passwordEncoder.encode("password123"));
             recruiter.setRole(Role.RECRUITER);
             recruiter.setStatus(UserStatus.ACTIVE);
@@ -76,8 +76,12 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
             // Ensure existing recruiter account is ACTIVE and linked to approved organization
             User recruiter = userRepository.findByEmail("recruiter@kasumio.com").get();
             boolean changed = false;
-            if (recruiter.getOrganization() == null) {
+            if (recruiter.getOrganization() == null || "Kasumio Demo Org".equalsIgnoreCase(recruiter.getOrganization().getName())) {
                 recruiter.setOrganization(demoOrg);
+                changed = true;
+            }
+            if ("Recruiter Demo".equalsIgnoreCase(recruiter.getFullName())) {
+                recruiter.setFullName("Recruiter");
                 changed = true;
             }
             if (recruiter.getStatus() != UserStatus.ACTIVE) {
@@ -89,26 +93,36 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
             }
         }
 
-        // 3. Clean student demo account - 0 evidence, 0 dummy data
+        // 3. Clean student account - 0 evidence, 0 dummy data
         User studentUser;
         if (userRepository.findByEmail("student@kasumio.com").isEmpty()) {
             studentUser = new User();
             studentUser.setEmail("student@kasumio.com");
-            studentUser.setFullName("Student Demo");
+            studentUser.setFullName("Student");
             studentUser.setPasswordHash(passwordEncoder.encode("password123"));
             studentUser.setRole(Role.STUDENT);
             studentUser.setStatus(UserStatus.ACTIVE);
             studentUser = userRepository.save(studentUser);
         } else {
             studentUser = userRepository.findByEmail("student@kasumio.com").get();
+            if ("Student Demo".equalsIgnoreCase(studentUser.getFullName())) {
+                studentUser.setFullName("Student");
+                userRepository.save(studentUser);
+            }
         }
 
         if (studentRepository.findByUser(studentUser).isEmpty()) {
             Student student = new Student();
             student.setUser(studentUser);
-            student.setFullName("Student Demo");
+            student.setFullName("Student");
             student.setUniversity("State University");
             studentRepository.save(student);
+        } else {
+            Student student = studentRepository.findByUser(studentUser).get();
+            if ("Student Demo".equalsIgnoreCase(student.getFullName())) {
+                student.setFullName("Student");
+                studentRepository.save(student);
+            }
         }
     }
 }

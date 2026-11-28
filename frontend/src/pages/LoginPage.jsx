@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { authApi } from '../api/authApi';
 import { Alert } from '../components/common/Alert';
 import { Field } from '../components/common/Field';
-import { Lock, Mail, ArrowRight, Building, GraduationCap, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export const LoginPage = () => {
   const [email, setEmail] = useState('');
@@ -17,61 +16,6 @@ export const LoginPage = () => {
   const location = useLocation();
 
   const from = location.state?.from?.pathname || '/';
-
-  /**
-   * Initiates quick demo access for recruiter or student roles.
-   * Pre-fills inputs for feedback and falls back to self-provisioning if missing.
-   */
-  const handleQuickDemo = async (role) => {
-    const emailToUse = role === 'RECRUITER' ? 'recruiter@kasumio.com' : 'student@kasumio.com';
-    const demoPassword = 'password123';
-
-    setEmail(emailToUse);
-    setPassword(demoPassword);
-
-    try {
-      setSubmitting(true);
-      setError(null);
-      await login(emailToUse, demoPassword);
-      navigate(from, { replace: true });
-    } catch (err) {
-      // Fallback: auto-register demo account if not yet provisioned
-      try {
-        await authApi.register({
-          email: emailToUse,
-          password: demoPassword,
-          role: role,
-          fullName: role === 'RECRUITER' ? 'Recruiter Demo' : 'Student Demo',
-          organizationName: role === 'RECRUITER' ? 'Kasumio Demo Org' : undefined,
-          university: role === 'STUDENT' ? 'State University' : undefined,
-        });
-        await login(emailToUse, demoPassword);
-        navigate(from, { replace: true });
-      } catch (regErr) {
-        // If registration conflict (already exists), attempt final login retry
-        if (regErr?.response?.status === 409) {
-          try {
-            await login(emailToUse, demoPassword);
-            navigate(from, { replace: true });
-            return;
-          } catch (retryErr) {
-            const msg =
-              retryErr?.response?.data?.message ||
-              'Invalid demo credentials. Please verify backend status.';
-            setError(msg);
-            return;
-          }
-        }
-        const msg =
-          regErr?.response?.data?.message ||
-          err?.response?.data?.message ||
-          'Failed to initiate quick demo session. Please try again.';
-        setError(msg);
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -181,39 +125,6 @@ export const LoginPage = () => {
               </button>
             </div>
           </form>
-
-          {/* Quick Demo Access */}
-          <div className="pt-2 space-y-2.5">
-            <div className="relative flex py-1 items-center">
-              <div className="flex-grow border-t border-slate-200"></div>
-              <span className="flex-shrink mx-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                Demo Accounts
-              </span>
-              <div className="flex-grow border-t border-slate-200"></div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => handleQuickDemo('RECRUITER')}
-                className="min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-slate-50 hover:bg-teal-50 hover:text-teal-900 text-slate-700 text-xs font-semibold border border-slate-200 hover:border-teal-300 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
-              >
-                <Building className="w-4 h-4 text-teal-700" aria-hidden="true" />
-                <span>Recruiter Demo</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => handleQuickDemo('STUDENT')}
-                className="min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-slate-50 hover:bg-teal-50 hover:text-teal-900 text-slate-700 text-xs font-semibold border border-slate-200 hover:border-teal-300 transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
-              >
-                <GraduationCap className="w-4 h-4 text-teal-700" aria-hidden="true" />
-                <span>Student Demo</span>
-              </button>
-            </div>
-          </div>
 
           {/* Registration Redirect */}
           <div className="pt-4 border-t border-slate-200 text-center">
