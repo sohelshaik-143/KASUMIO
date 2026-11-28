@@ -1,5 +1,11 @@
 package com.kasumio.config;
 
+import com.kasumio.organization.Organization;
+import com.kasumio.organization.OrganizationApprovalStatus;
+import com.kasumio.organization.OrganizationRepository;
+import com.kasumio.organization.OrganizationType;
+import com.kasumio.student.Student;
+import com.kasumio.student.StudentRepository;
 import com.kasumio.user.Role;
 import com.kasumio.user.User;
 import com.kasumio.user.UserRepository;
@@ -11,23 +17,40 @@ import org.springframework.stereotype.Component;
 
 /**
  * Clean data initializer: provides base login accounts with ZERO predefined mock data.
- * No dummy candidates, opportunities, assessments, or evidence are seeded.
+ * Seeds base verified accounts (Admin, Recruiter Demo, Student Demo) across local and prod profiles.
  */
 @Component
-@Profile("local")
+@Profile("!test")
 public class LocalDemoDataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
+    private final StudentRepository studentRepository;
+    private final OrganizationRepository organizationRepository;
     private final PasswordEncoder passwordEncoder;
 
     public LocalDemoDataSeeder(UserRepository userRepository,
+                               StudentRepository studentRepository,
+                               OrganizationRepository organizationRepository,
                                PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.studentRepository = studentRepository;
+        this.organizationRepository = organizationRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) {
+        // Shared approved demo organization for recruiter
+        Organization demoOrg = organizationRepository.findByNameIgnoreCase("Kasumio Demo Org")
+                .orElseGet(() -> {
+                    Organization org = new Organization();
+                    org.setName("Kasumio Demo Org");
+                    org.setType(OrganizationType.COMPANY);
+                    org.setWebsite("https://kasumio.com");
+                    org.setApprovalStatus(OrganizationApprovalStatus.APPROVED);
+                    return organizationRepository.save(org);
+                });
+
         // 1. Clean admin account
         if (userRepository.findByEmail("admin@kasumio.com").isEmpty()) {
             User admin = new User();
@@ -39,26 +62,53 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
             userRepository.save(admin);
         }
 
-        // 2. Clean recruiter account - 0 opportunities, 0 candidates
+        // 2. Clean recruiter demo account - 0 opportunities, 0 candidates
         if (userRepository.findByEmail("recruiter@kasumio.com").isEmpty()) {
             User recruiter = new User();
             recruiter.setEmail("recruiter@kasumio.com");
-            recruiter.setFullName("Recruiter");
+            recruiter.setFullName("Recruiter Demo");
             recruiter.setPasswordHash(passwordEncoder.encode("password123"));
             recruiter.setRole(Role.RECRUITER);
             recruiter.setStatus(UserStatus.ACTIVE);
+            recruiter.setOrganization(demoOrg);
             userRepository.save(recruiter);
+        } else {
+            // Ensure existing recruiter account is ACTIVE and linked to approved organization
+            User recruiter = userRepository.findByEmail("recruiter@kasumio.com").get();
+            boolean changed = false;
+            if (recruiter.getOrganization() == null) {
+                recruiter.setOrganization(demoOrg);
+                changed = true;
+            }
+            if (recruiter.getStatus() != UserStatus.ACTIVE) {
+                recruiter.setStatus(UserStatus.ACTIVE);
+                changed = true;
+            }
+            if (changed) {
+                userRepository.save(recruiter);
+            }
         }
 
-        // 3. Clean student account - 0 evidence, 0 dummy data
+        // 3. Clean student demo account - 0 evidence, 0 dummy data
+        User studentUser;
         if (userRepository.findByEmail("student@kasumio.com").isEmpty()) {
-            User studentUser = new User();
+            studentUser = new User();
             studentUser.setEmail("student@kasumio.com");
-            studentUser.setFullName("Student");
+            studentUser.setFullName("Student Demo");
             studentUser.setPasswordHash(passwordEncoder.encode("password123"));
             studentUser.setRole(Role.STUDENT);
             studentUser.setStatus(UserStatus.ACTIVE);
-            userRepository.save(studentUser);
+            studentUser = userRepository.save(studentUser);
+        } else {
+            studentUser = userRepository.findByEmail("student@kasumio.com").get();
+        }
+
+        if (studentRepository.findByUser(studentUser).isEmpty()) {
+            Student student = new Student();
+            student.setUser(studentUser);
+            student.setFullName("Student Demo");
+            student.setUniversity("State University");
+            studentRepository.save(student);
         }
     }
 }

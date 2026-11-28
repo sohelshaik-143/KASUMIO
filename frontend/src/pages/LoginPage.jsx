@@ -18,9 +18,16 @@ export const LoginPage = () => {
 
   const from = location.state?.from?.pathname || '/';
 
+  /**
+   * Initiates quick demo access for recruiter or student roles.
+   * Pre-fills inputs for feedback and falls back to self-provisioning if missing.
+   */
   const handleQuickDemo = async (role) => {
     const emailToUse = role === 'RECRUITER' ? 'recruiter@kasumio.com' : 'student@kasumio.com';
     const demoPassword = 'password123';
+
+    setEmail(emailToUse);
+    setPassword(demoPassword);
 
     try {
       setSubmitting(true);
@@ -28,20 +35,38 @@ export const LoginPage = () => {
       await login(emailToUse, demoPassword);
       navigate(from, { replace: true });
     } catch (err) {
-      // In-memory H2 fallback: auto-register and sign in
+      // Fallback: auto-register demo account if not yet provisioned
       try {
         await authApi.register({
           email: emailToUse,
           password: demoPassword,
           role: role,
           fullName: role === 'RECRUITER' ? 'Recruiter Demo' : 'Student Demo',
-          organizationName: role === 'RECRUITER' ? (user?.organizationName || undefined) : undefined,
+          organizationName: role === 'RECRUITER' ? 'Kasumio Demo Org' : undefined,
           university: role === 'STUDENT' ? 'State University' : undefined,
         });
         await login(emailToUse, demoPassword);
         navigate(from, { replace: true });
       } catch (regErr) {
-        setError('Failed to initiate quick demo session.');
+        // If registration conflict (already exists), attempt final login retry
+        if (regErr?.response?.status === 409) {
+          try {
+            await login(emailToUse, demoPassword);
+            navigate(from, { replace: true });
+            return;
+          } catch (retryErr) {
+            const msg =
+              retryErr?.response?.data?.message ||
+              'Invalid demo credentials. Please verify backend status.';
+            setError(msg);
+            return;
+          }
+        }
+        const msg =
+          regErr?.response?.data?.message ||
+          err?.response?.data?.message ||
+          'Failed to initiate quick demo session. Please try again.';
+        setError(msg);
       }
     } finally {
       setSubmitting(false);
