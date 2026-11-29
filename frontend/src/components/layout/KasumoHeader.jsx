@@ -21,8 +21,21 @@ export const KasumoHeader = ({ onToggleMobile }) => {
   const [globalSearch, setGlobalSearch] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
-  // Dynamic notifications state - clean 0 defaults
-  const [notifications, setNotifications] = useState([]);
+  // Dynamic notifications state - clean 0 defaults for recruiter, welcome notification for student
+  const [notifications, setNotifications] = useState(() => {
+    if (isRecruiter) {
+      return [];
+    }
+    return [
+      {
+        id: 'student-welcome',
+        title: 'Welcome to KASUMIO',
+        desc: 'Complete your profile and add verifiable project evidence to generate your Skill DNA.',
+        time: 'Just now',
+        unread: true,
+      },
+    ];
+  });
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 

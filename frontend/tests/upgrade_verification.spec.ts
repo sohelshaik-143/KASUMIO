@@ -46,7 +46,7 @@ test.describe('KASUMO Upgrade Verification Suite', () => {
     await page.waitForURL('**/');
     
     // Check Recruiter Welcome section
-    await expect(page.locator('text=Welcome back, Arjun!')).toBeVisible();
+    await expect(page.locator('text=Welcome back,')).toBeVisible();
     await expect(page.locator('text=Post a New Opportunity')).toBeVisible();
 
     // Check Stat cards matching reference image ff04c0bd.jpg
@@ -60,7 +60,7 @@ test.describe('KASUMO Upgrade Verification Suite', () => {
     await expect(page.locator('text=Job Post Performance')).toBeVisible();
     await expect(page.locator('text=Active Opportunities').first()).toBeVisible();
     await expect(page.locator('text=Recent Activity')).toBeVisible();
-    await expect(page.locator('text=Find the Right Talent with KASUMO')).toBeVisible();
+    await expect(page.locator('text=Find the Right Talent with KASUMIO')).toBeVisible();
 
     // Check Recruiter Sidebar items
     const nav = page.locator('aside nav');

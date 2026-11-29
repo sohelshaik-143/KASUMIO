@@ -3,27 +3,11 @@ import { authApi } from '../api/authApi';
 
 const AuthContext = createContext(null);
 
-const isDemoUser = (u) => {
-  if (!u) return false;
-  const email = (u.email || '').toLowerCase();
-  const name = (u.fullName || '').toLowerCase();
-  return email === 'student@kasumio.com' || email === 'recruiter@kasumio.com' || email.includes('demo') || name.includes('demo');
-};
-
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem('kasumio_user');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (isDemoUser(parsed)) {
-          localStorage.removeItem('kasumio_token');
-          localStorage.removeItem('kasumio_user');
-          return null;
-        }
-        return parsed;
-      }
-      return null;
+      return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
@@ -31,10 +15,6 @@ export const AuthProvider = ({ children }) => {
 
   const [token, setToken] = useState(() => {
     try {
-      const savedUser = localStorage.getItem('kasumio_user');
-      if (savedUser && isDemoUser(JSON.parse(savedUser))) {
-        return null;
-      }
       return localStorage.getItem('kasumio_token');
     } catch {
       return null;
@@ -43,12 +23,7 @@ export const AuthProvider = ({ children }) => {
 
   const [loading, setLoading] = useState(() => {
     try {
-      const storedToken = localStorage.getItem('kasumio_token');
-      const savedUser = localStorage.getItem('kasumio_user');
-      if (!storedToken || (savedUser && isDemoUser(JSON.parse(savedUser)))) {
-        return false;
-      }
-      return true;
+      return !!localStorage.getItem('kasumio_token');
     } catch {
       return false;
     }
@@ -57,24 +32,11 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const initAuth = async () => {
       const storedToken = localStorage.getItem('kasumio_token');
-      const savedUser = localStorage.getItem('kasumio_user');
-      try {
-        if (savedUser && isDemoUser(JSON.parse(savedUser))) {
-          logout();
-          setLoading(false);
-          return;
-        }
-      } catch {}
-
       if (storedToken) {
         try {
           const userData = await authApi.getMe();
-          if (isDemoUser(userData)) {
-            logout();
-          } else {
-            setUser(userData);
-            localStorage.setItem('kasumio_user', JSON.stringify(userData));
-          }
+          setUser(userData);
+          localStorage.setItem('kasumio_user', JSON.stringify(userData));
         } catch (err) {
           console.error('Session validation failed:', err);
           logout();

@@ -137,8 +137,8 @@ export const PreAssessmentTransparencyModal = ({
     const hasFullHardware = webcamStatus === 'granted' && screenStatus === 'granted';
     const canProceedWithTelemetry = telemetryMode || screenStatus === 'unavailable' || screenStatus === 'denied';
 
-    if (!hasFullHardware && !canProceedWithTelemetry && webcamStatus === 'pending') {
-      setErrorMsg('Please grant permissions or proceed with browser telemetry proctoring.');
+    if (!hasFullHardware && !canProceedWithTelemetry && (webcamStatus === 'pending' || screenStatus === 'pending')) {
+      setErrorMsg('Mandatory webcam and screen-recording permissions must be granted or enable telemetry proctoring.');
       return;
     }
     if (!acknowledged) {

@@ -24,7 +24,7 @@ export const ProctoredDevicePermissionCard = ({
         <div className="space-y-0.5">
           <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
             <ShieldAlert className="w-4 h-4 text-indigo-600" />
-            <span>Interview Proctoring Permissions</span>
+            <span>Interview Proctoring Permissions (Mandatory)</span>
           </h4>
           <p className="text-[11px] text-slate-500">
             Hardware verification monitors candidate integrity. If screen capture is unsupported in your environment, browser telemetry is enforced.

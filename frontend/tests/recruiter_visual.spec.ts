@@ -15,11 +15,11 @@ test.describe('KASUMO Recruiter Workspace Visual Verification', () => {
 
     // Wait for Dashboard to load
     await page.waitForURL('**/');
-    await page.waitForSelector('text=Recruiter Workspace');
+    await page.waitForSelector('text=Post a New Opportunity');
 
-    await expect(page.locator('text=Recruiter Workspace').first()).toBeVisible();
-    await expect(page.locator('text=Active Roles').first()).toBeVisible();
-    await expect(page.locator('text=Verification Queue').first()).toBeVisible();
+    await expect(page.locator('text=Post a New Opportunity').first()).toBeVisible();
+    await expect(page.locator('text=Active Opportunities').first()).toBeVisible();
+    await expect(page.locator('text=Top Recommended Candidates').first()).toBeVisible();
 
     // Take screenshot of the complete recruiter workspace
     await page.screenshot({

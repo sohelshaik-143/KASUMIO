@@ -479,7 +479,7 @@ export const AssessmentTakingPage = () => {
           {/* Persistent Integrity Indicator */}
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-            <span className="hidden sm:inline">Active Tab Monitored</span>
+            <span className="hidden sm:inline">Live Proctored: Active Tab Monitored</span>
           </div>
 
           {/* Active Assessment Countdown Timer */}
