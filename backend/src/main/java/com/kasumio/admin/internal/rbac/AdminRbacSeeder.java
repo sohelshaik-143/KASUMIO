@@ -22,6 +22,7 @@ import java.util.*;
  * and bootstraps the initial PLATFORM_OWNER when configured or in local/test profiles.
  */
 @Component
+@org.springframework.core.annotation.Order(org.springframework.core.Ordered.LOWEST_PRECEDENCE)
 public class AdminRbacSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminRbacSeeder.class);
