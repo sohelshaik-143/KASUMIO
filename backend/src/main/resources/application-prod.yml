@@ -52,6 +52,9 @@ kasumio:
     # In production, JWT secret must be provided via environment variable
     secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+    admin-expiration-ms: ${JWT_ADMIN_EXPIRATION_MS:7200000} # 2 hours
+  admin:
+    allowed-ips: ${KASUMIO_ADMIN_ALLOWED_IPS:}
   assessment:
     code-execution:
       enabled: ${CODE_EXECUTION_ENABLED:false}

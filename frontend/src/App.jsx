@@ -42,6 +42,7 @@ const AssessmentResultPage = React.lazy(() => import('./pages/student/Assessment
 const LeaderboardPage = React.lazy(() => import('./pages/common/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })));
 
 // Lazy-loaded Admin Portal
+const AdminLoginPage = React.lazy(() => import('./admin/pages/AdminLoginPage'));
 const AdminLayout = React.lazy(() => import('./admin/AdminLayout'));
 const AdminOverviewPage = React.lazy(() => import('./admin/pages/AdminOverviewPage'));
 const AdminUsersPage = React.lazy(() => import('./admin/pages/AdminUsersPage'));
@@ -91,6 +92,7 @@ export function App() {
             {/* Public Routes without layout */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/admin/login" element={<AdminLoginPage />} />
 
             {/* Authenticated Layout Route */}
             <Route

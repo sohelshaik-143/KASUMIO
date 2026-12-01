@@ -48,8 +48,9 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, []);
 
-  const login = async (email, password) => {
-    const data = await authApi.login({ email, password });
+  const login = async (email, password, totpCode) => {
+    const payload = totpCode ? { email, password, totpCode } : { email, password };
+    const data = await authApi.login(payload);
     localStorage.setItem('kasumio_token', data.token);
     localStorage.setItem('kasumio_user', JSON.stringify(data.user));
     setToken(data.token);

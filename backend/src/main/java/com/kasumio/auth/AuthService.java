@@ -28,18 +28,21 @@ public class AuthService {
     private final OrganizationRepository organizationRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final Optional<AdminMfaVerifier> adminMfaVerifier;
 
     public AuthService(
             UserRepository userRepository,
             StudentRepository studentRepository,
             OrganizationRepository organizationRepository,
             PasswordEncoder passwordEncoder,
-            JwtTokenProvider jwtTokenProvider) {
+            JwtTokenProvider jwtTokenProvider,
+            Optional<AdminMfaVerifier> adminMfaVerifier) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.organizationRepository = organizationRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.adminMfaVerifier = adminMfaVerifier;
     }
 
     @Transactional
@@ -126,6 +129,16 @@ public class AuthService {
 
         if (user.getStatus() == com.kasumio.user.UserStatus.SUSPENDED) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is suspended. Contact support.");
+        }
+
+        if (user.getRole() == Role.ADMIN && adminMfaVerifier.isPresent() && adminMfaVerifier.get().isMfaEnabled(user.getId())) {
+            String code = request.getTotpCode();
+            if (!StringUtils.hasText(code)) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "MFA verification code required for administrator login");
+            }
+            if (!adminMfaVerifier.get().verifyCodeOrRecovery(user.getId(), code)) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid MFA or recovery code");
+            }
         }
 
         Student student = null;

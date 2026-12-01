@@ -42,6 +42,32 @@ export const AdminLayout = () => {
   const [recoveryCodes, setRecoveryCodes] = useState([]);
   const [mfaError, setMfaError] = useState('');
 
+  // Change Password Modal
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', totpCode: '' });
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwError('');
+    setPwSuccess('');
+    try {
+      await adminApi.changePassword({
+        currentPassword: pwForm.currentPassword,
+        newPassword: pwForm.newPassword,
+        totpCode: pwForm.totpCode.trim() || undefined,
+      });
+      setPwSuccess('Password updated. Signing out so you can re-authenticate...');
+      setTimeout(() => {
+        logout();
+        navigate('/admin/login');
+      }, 1500);
+    } catch (err) {
+      setPwError(err.response?.data?.message || 'Failed to update password.');
+    }
+  };
+
   const loadSession = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -175,7 +201,15 @@ export const AdminLayout = () => {
           )}
           <button
             type="button"
-            onClick={() => { logout(); navigate('/login'); }}
+            onClick={() => { setPwError(''); setPwSuccess(''); setPwForm({ currentPassword: '', newPassword: '', totpCode: '' }); setPwModalOpen(true); }}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:bg-[#1f2937] hover:text-white"
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {!collapsed && <span>Change Password</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => { logout(); navigate('/admin/login'); }}
             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:bg-[#1f2937] hover:text-white"
           >
             <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -279,6 +313,34 @@ export const AdminLayout = () => {
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* Self-Service Admin Password Change Modal */}
+      <Modal
+        isOpen={pwModalOpen}
+        onClose={() => setPwModalOpen(false)}
+        title="Change Administrator Password"
+        description="Minimum 12 characters with uppercase, lowercase, and a number or symbol. Revokes all active sessions."
+      >
+        <form onSubmit={handleChangePassword} className="space-y-3">
+          {pwError && <p className="text-xs text-[#b91c1c] font-medium">{pwError}</p>}
+          {pwSuccess && <p className="text-xs text-[#15803d] font-medium">{pwSuccess}</p>}
+          <Field label="Current Password" required>
+            <input type="password" required value={pwForm.currentPassword} onChange={e => setPwForm({ ...pwForm, currentPassword: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+          </Field>
+          <Field label="New Password" required>
+            <input type="password" required minLength={12} value={pwForm.newPassword} onChange={e => setPwForm({ ...pwForm, newPassword: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2 text-sm" />
+          </Field>
+          {session?.mfaEnabled && (
+            <Field label="TOTP MFA Code" required>
+              <input type="text" required value={pwForm.totpCode} onChange={e => setPwForm({ ...pwForm, totpCode: e.target.value })} className="w-full rounded border border-slate-300 px-3 py-2 text-sm font-mono" placeholder="123456" />
+            </Field>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setPwModalOpen(false)} className="px-4 py-2 text-sm border border-slate-300 rounded">Cancel</button>
+            <button type="submit" className="px-4 py-2 text-sm bg-[#111827] text-white rounded font-medium">Update Password</button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

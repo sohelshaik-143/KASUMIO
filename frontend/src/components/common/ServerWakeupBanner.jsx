@@ -19,15 +19,9 @@ export const ServerWakeupBanner = () => {
         setDismissed(false);
         setShowResolved(false);
         setStatus(event);
-      } else if (event.resolved) {
-        setStatus({ isWaking: false });
-        setShowResolved(true);
-        const timer = setTimeout(() => {
-          setShowResolved(false);
-        }, 3000);
-        return () => clearTimeout(timer);
       } else {
         setStatus({ isWaking: false });
+        setShowResolved(false);
       }
     });
 

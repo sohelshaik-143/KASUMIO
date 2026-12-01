@@ -20,7 +20,7 @@ import java.util.*;
  * RFC 6238 TOTP MFA service for administrative accounts, using standard JDK HmacSHA1 (no external dependency).
  */
 @Service
-public class TotpMfaService {
+public class TotpMfaService implements com.kasumio.auth.AdminMfaVerifier {
 
     private static final String BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     private static final long TIME_STEP_SECONDS = 30L;

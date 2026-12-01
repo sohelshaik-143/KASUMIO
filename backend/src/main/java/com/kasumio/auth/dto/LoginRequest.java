@@ -12,11 +12,20 @@ public class LoginRequest {
     @NotBlank(message = "Password is required")
     private String password;
 
+    @jakarta.validation.constraints.Size(max = 32)
+    private String totpCode;
+
     public LoginRequest() {}
 
     public LoginRequest(String email, String password) {
         this.email = email;
         this.password = password;
+    }
+
+    public LoginRequest(String email, String password, String totpCode) {
+        this.email = email;
+        this.password = password;
+        this.totpCode = totpCode;
     }
 
     public String getEmail() {
@@ -33,5 +42,13 @@ public class LoginRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getTotpCode() {
+        return totpCode;
+    }
+
+    public void setTotpCode(String totpCode) {
+        this.totpCode = totpCode;
     }
 }

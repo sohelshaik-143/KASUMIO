@@ -89,4 +89,28 @@ public class UserAdminPort {
         admin.setFullName(fullName);
         return userRepository.save(admin);
     }
+
+    @Transactional
+    public void changeAdminPassword(Long userId, String currentPassword, String newPassword) {
+        User admin = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Administrator not found"));
+        if (!passwordEncoder.matches(currentPassword, admin.getPasswordHash())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+        }
+        if (newPassword == null || newPassword.length() < 12 || newPassword.length() > 128) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Admin password must be between 12 and 128 characters");
+        }
+        boolean hasUpper = newPassword.chars().anyMatch(Character::isUpperCase);
+        boolean hasLower = newPassword.chars().anyMatch(Character::isLowerCase);
+        boolean hasDigitOrSymbol = newPassword.chars().anyMatch(c -> !Character.isLetter(c) && !Character.isWhitespace(c));
+        if (!hasUpper || !hasLower || !hasDigitOrSymbol) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Admin password must include uppercase, lowercase, and a number or symbol");
+        }
+        admin.setPasswordHash(passwordEncoder.encode(newPassword));
+        admin.incrementTokenVersion();
+        userRepository.save(admin);
+    }
 }

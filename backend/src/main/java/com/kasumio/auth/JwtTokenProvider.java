@@ -19,10 +19,13 @@ public class JwtTokenProvider {
 
     private final SecretKey secretKey;
     private final long expirationMs;
+    private final long adminExpirationMs;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public JwtTokenProvider(
             @Value("${kasumio.jwt.secret:}") String secret,
             @Value("${kasumio.jwt.expiration-ms}") long expirationMs,
+            @Value("${kasumio.jwt.admin-expiration-ms:7200000}") long adminExpirationMs,
             @Value("${spring.profiles.active:local}") String activeProfile) {
         if (secret == null || secret.trim().isEmpty()) {
             throw new IllegalStateException("Missing required configuration: 'kasumio.jwt.secret'. Application cannot start without a valid JWT secret.");
@@ -36,11 +39,17 @@ public class JwtTokenProvider {
         }
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
+        this.adminExpirationMs = adminExpirationMs;
+    }
+
+    public JwtTokenProvider(String secret, long expirationMs, String activeProfile) {
+        this(secret, expirationMs, 7200000L, activeProfile);
     }
 
     public String generateToken(User user) {
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + expirationMs);
+        long ttl = user.getRole() == com.kasumio.user.Role.ADMIN ? adminExpirationMs : expirationMs;
+        Date expiryDate = new Date(now.getTime() + ttl);
 
         return Jwts.builder()
                 .subject(user.getEmail())

@@ -32,13 +32,16 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitFilter rateLimitFilter;
+    private final AdminFirewallFilter adminFirewallFilter;
     private final org.springframework.core.env.Environment environment;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           RateLimitFilter rateLimitFilter,
+                          AdminFirewallFilter adminFirewallFilter,
                           org.springframework.core.env.Environment environment) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.rateLimitFilter = rateLimitFilter;
+        this.adminFirewallFilter = adminFirewallFilter;
         this.environment = environment;
     }
 
@@ -105,6 +108,7 @@ public class SecurityConfig {
                 auth.requestMatchers("/api/**").authenticated();
                 auth.anyRequest().denyAll();
             })
+            .addFilterBefore(adminFirewallFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

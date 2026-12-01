@@ -6,6 +6,7 @@ export const adminApi = {
   initiateMfaSetup: () => api.post('/admin/mfa/setup').then(r => r.data),
   confirmMfaSetup: (code) => api.post('/admin/mfa/confirm', { code }).then(r => r.data),
   reauth: (code) => api.post('/admin/mfa/reauth', { code }).then(r => r.data),
+  changePassword: (payload) => api.post('/admin/session/change-password', payload).then(r => r.data),
 
   // Overview & Health
   getOverview: () => api.get('/admin/overview').then(r => r.data),

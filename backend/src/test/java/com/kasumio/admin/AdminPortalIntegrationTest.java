@@ -271,4 +271,58 @@ public class AdminPortalIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/csv")));
     }
+
+    @Test
+    @DisplayName("A2/Security: Admin login requires TOTP once MFA is enabled, and password rotation revokes old JWT")
+    void adminLoginEnforcesMfaAndPasswordRotationRevokesSession() throws Exception {
+        // Enroll MFA
+        MvcResult setupRes = mockMvc.perform(post("/api/admin/mfa/setup")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        String secret = (String) objectMapper.readValue(setupRes.getResponse().getContentAsString(), Map.class).get("secret");
+        long bucket = java.time.Instant.now().getEpochSecond() / 30L;
+        String code = TotpMfaService.generateTotpForBucket(TotpMfaService.decodeBase32(secret), bucket);
+
+        mockMvc.perform(post("/api/admin/mfa/confirm")
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + code + "\"}"))
+                .andExpect(status().isOk());
+
+        // Password-only login must now fail with 401
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("owner.test@kasumio.com", "OwnerStrongPass123!"))))
+                .andExpect(status().isUnauthorized());
+
+        // Login with valid TOTP succeeds
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("owner.test@kasumio.com", "OwnerStrongPass123!", code))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+
+        // Rotate password -> old token must be revoked immediately
+        mockMvc.perform(post("/api/admin/session/change-password")
+                        .header("Authorization", "Bearer " + ownerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"OwnerStrongPass123!\",\"newPassword\":\"NewOwnerPass456!\",\"totpCode\":\"" + code + "\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/admin/session")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Firewall: AdminFirewallFilter blocks non-allowlisted IPs with 403")
+    void adminFirewallBlocksUnauthorizedIp() throws Exception {
+        com.kasumio.auth.AdminFirewallFilter fw = new com.kasumio.auth.AdminFirewallFilter("10.0.0.1");
+        org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/admin/overview");
+        req.setRemoteAddr("203.0.113.99");
+        org.springframework.mock.web.MockHttpServletResponse res = new org.springframework.mock.web.MockHttpServletResponse();
+        fw.doFilter(req, res, new org.springframework.mock.web.MockFilterChain());
+        assertThat(res.getStatus()).isEqualTo(403);
+    }
 }
