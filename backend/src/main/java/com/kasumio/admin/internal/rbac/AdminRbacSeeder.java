@@ -9,8 +9,9 @@ import com.kasumio.user.User;
 import com.kasumio.user.UserAdminPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,8 +23,8 @@ import java.util.*;
  * and bootstraps the initial PLATFORM_OWNER when configured or in local/test profiles.
  */
 @Component
-@org.springframework.core.annotation.Order(org.springframework.core.Ordered.LOWEST_PRECEDENCE)
-public class AdminRbacSeeder implements ApplicationRunner {
+@Order(Ordered.LOWEST_PRECEDENCE)
+public class AdminRbacSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminRbacSeeder.class);
 
@@ -61,7 +62,7 @@ public class AdminRbacSeeder implements ApplicationRunner {
 
     @Override
     @Transactional
-    public void run(ApplicationArguments args) {
+    public void run(String... args) {
         Map<String, AdminPermission> permMap = new LinkedHashMap<>();
         for (String pName : ALL_PERMISSIONS) {
             AdminPermission perm = permissionRepository.findByName(pName)

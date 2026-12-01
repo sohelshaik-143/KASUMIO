@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  * Seeds base verified accounts (Admin, Recruiter Demo, Student Demo) across local and prod profiles.
  */
 @Component
-@Profile("!test")
+@Profile({"local", "dev"})
 public class LocalDemoDataSeeder implements CommandLineRunner {
 
     private final UserRepository userRepository;
