@@ -24,15 +24,19 @@ const getStorageItem = (key) => {
  * 3. Default relative fallback ('/api') for local Vite dev proxy
  */
 export const getBaseUrl = () => {
-  // 1. Check runtime localStorage override first
-  let runtimeOverride = getStorageItem('kasumio_api_url');
-  if (runtimeOverride && typeof runtimeOverride === 'string' && runtimeOverride.trim()) {
-    let trimmed = runtimeOverride.trim().replace(/\/+$/, '');
-    if (trimmed.includes('kasumio-backend.onrender.com')) {
-      trimmed = trimmed.replace('kasumio-backend.onrender.com', 'kasumio.onrender.com');
-      try { localStorage.setItem('kasumio_api_url', trimmed); } catch {}
+  const isProd = typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD;
+
+  // 1. Runtime localStorage override is strictly disabled in production builds
+  if (!isProd) {
+    let runtimeOverride = getStorageItem('kasumio_api_url');
+    if (runtimeOverride && typeof runtimeOverride === 'string' && runtimeOverride.trim()) {
+      let trimmed = runtimeOverride.trim().replace(/\/+$/, '');
+      if (trimmed.includes('kasumio-backend.onrender.com')) {
+        trimmed = trimmed.replace('kasumio-backend.onrender.com', 'kasumio.onrender.com');
+        try { localStorage.setItem('kasumio_api_url', trimmed); } catch {}
+      }
+      return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
     }
-    return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
   }
 
   // 2. Check build-time environment variable

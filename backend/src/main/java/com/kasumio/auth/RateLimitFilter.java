@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -16,20 +17,38 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Sliding-window rate limiter for sensitive public endpoints:
- * - /api/auth/login
- * - /api/auth/register
- * - /api/discovery/candidates/discover
+ * Configurable sliding-window rate limiter across sensitive public, student, recruiter, and admin endpoints.
+ * Relies on Spring's forward-headers-strategy for proxy-resolved remoteAddr rather than trusting raw X-Forwarded-For.
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private static final int LOGIN_LIMIT_PER_MINUTE = 10;
-    private static final int REGISTER_LIMIT_PER_MINUTE = 5;
-    private static final int DISCOVERY_LIMIT_PER_MINUTE = 30;
-    private static final long WINDOW_MS = 60_000L;
+    private final int loginLimitPerMin;
+    private final int registerLimitPerHour;
+    private final int evidenceWriteLimitPerHour;
+    private final int assessmentExecLimitPerMin;
+    private final int telemetryIntervalSec;
+    private final int adminAuthLimitPerMin;
+    private final int readLimitPerMin;
 
     private final Map<String, Deque<Long>> requestLog = new ConcurrentHashMap<>();
+
+    public RateLimitFilter(
+            @Value("${kasumio.ratelimit.login-per-min:20}") int loginLimitPerMin,
+            @Value("${kasumio.ratelimit.register-per-hour:10}") int registerLimitPerHour,
+            @Value("${kasumio.ratelimit.evidence-per-hour:30}") int evidenceWriteLimitPerHour,
+            @Value("${kasumio.ratelimit.assessment-exec-per-min:15}") int assessmentExecLimitPerMin,
+            @Value("${kasumio.ratelimit.telemetry-interval-sec:2}") int telemetryIntervalSec,
+            @Value("${kasumio.ratelimit.admin-auth-per-min:10}") int adminAuthLimitPerMin,
+            @Value("${kasumio.ratelimit.read-per-min:120}") int readLimitPerMin) {
+        this.loginLimitPerMin = loginLimitPerMin;
+        this.registerLimitPerHour = registerLimitPerHour;
+        this.evidenceWriteLimitPerHour = evidenceWriteLimitPerHour;
+        this.assessmentExecLimitPerMin = assessmentExecLimitPerMin;
+        this.telemetryIntervalSec = telemetryIntervalSec;
+        this.adminAuthLimitPerMin = adminAuthLimitPerMin;
+        this.readLimitPerMin = readLimitPerMin;
+    }
 
     public void resetForTesting() {
         requestLog.clear();
@@ -41,28 +60,26 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         String method = request.getMethod();
 
-        int limit = -1;
-        if (uri.startsWith("/api/auth/register")) {
-            limit = REGISTER_LIMIT_PER_MINUTE;
-        } else if (uri.startsWith("/api/auth/login")) {
-            limit = LOGIN_LIMIT_PER_MINUTE;
-        } else if (uri.startsWith("/api/discovery/candidates/discover") && "POST".equalsIgnoreCase(method)) {
-            limit = DISCOVERY_LIMIT_PER_MINUTE;
+        if ("OPTIONS".equalsIgnoreCase(method)) {
+            filterChain.doFilter(request, response);
+            return;
         }
 
-        if (limit > 0) {
-            String clientKey = getClientIp(request) + ":" + uri;
+        Rule rule = resolveRule(uri, method);
+        if (rule != null) {
+            String clientKey = resolveClientIp(request) + ":" + rule.bucketKey();
             long now = System.currentTimeMillis();
 
             Deque<Long> timestamps = requestLog.computeIfAbsent(clientKey, k -> new ArrayDeque<>());
             synchronized (timestamps) {
-                while (!timestamps.isEmpty() && now - timestamps.peekFirst() > WINDOW_MS) {
+                while (!timestamps.isEmpty() && now - timestamps.peekFirst() > rule.windowMs()) {
                     timestamps.pollFirst();
                 }
-                if (timestamps.size() >= limit) {
+                if (timestamps.size() >= rule.limit()) {
+                    long retryAfterSec = Math.max(1L, rule.windowMs() / 1000L);
                     response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    response.setHeader("Retry-After", "60");
+                    response.setHeader("Retry-After", String.valueOf(retryAfterSec));
                     response.getWriter().write("{\"status\":429,\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Please wait before retrying.\"}");
                     return;
                 }
@@ -73,11 +90,38 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private String getClientIp(HttpServletRequest request) {
-        String xf = request.getHeader("X-Forwarded-For");
-        if (xf != null && !xf.isBlank()) {
-            return xf.split(",")[0].trim();
+    private Rule resolveRule(String uri, String method) {
+        if (uri.startsWith("/api/auth/register") && "POST".equalsIgnoreCase(method)) {
+            return new Rule("register", registerLimitPerHour, 3_600_000L);
         }
-        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
+        if (uri.startsWith("/api/auth/login") && "POST".equalsIgnoreCase(method)) {
+            return new Rule("login", loginLimitPerMin, 60_000L);
+        }
+        if ((uri.startsWith("/api/admin/mfa") || uri.startsWith("/api/admin/reauth")) && "POST".equalsIgnoreCase(method)) {
+            return new Rule("admin-auth", adminAuthLimitPerMin, 60_000L);
+        }
+        if (uri.startsWith("/api/evidence") && ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method))) {
+            return new Rule("evidence-write", evidenceWriteLimitPerHour, 3_600_000L);
+        }
+        if (uri.contains("/run-code") || uri.endsWith("/submit")) {
+            return new Rule("assessment-exec", assessmentExecLimitPerMin, 60_000L);
+        }
+        if (uri.endsWith("/telemetry") && "POST".equalsIgnoreCase(method)) {
+            return new Rule("telemetry:" + uri, 1, telemetryIntervalSec * 1000L);
+        }
+        if (uri.startsWith("/api/discovery/candidates/discover") && "POST".equalsIgnoreCase(method)) {
+            return new Rule("discovery-write", 30, 60_000L);
+        }
+        if ("GET".equalsIgnoreCase(method) && uri.startsWith("/api/")) {
+            return new Rule("api-read", readLimitPerMin, 60_000L);
+        }
+        return null;
     }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        String addr = request.getRemoteAddr();
+        return (addr != null && !addr.isBlank()) ? addr : "unknown";
+    }
+
+    private record Rule(String bucketKey, int limit, long windowMs) {}
 }

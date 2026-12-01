@@ -76,10 +76,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
+        log.warn("Invalid argument at {} [correlationId={}]: {}", request.getRequestURI(), org.slf4j.MDC.get(CorrelationIdFilter.MDC_KEY), ex.getMessage());
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Bad Request",
-                ex.getMessage(),
+                "Invalid request parameters.",
                 request.getRequestURI()
         );
         return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
@@ -87,11 +88,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
-        log.warn("Illegal state encountered at {}: {}", request.getRequestURI(), ex.getMessage());
+        log.warn("Illegal state at {} [correlationId={}]: {}", request.getRequestURI(), org.slf4j.MDC.get(CorrelationIdFilter.MDC_KEY), ex.getMessage());
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Bad Request",
-                ex.getMessage(),
+                "The requested operation is not valid in the current state.",
                 request.getRequestURI()
         );
         return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
@@ -99,12 +100,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
-        log.error("Data integrity violation at {}: ", request.getRequestURI(), ex);
-        String msg = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage() : ex.getMessage();
+        log.error("Data integrity violation at {} [correlationId={}]: ", request.getRequestURI(), org.slf4j.MDC.get(CorrelationIdFilter.MDC_KEY), ex);
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "Conflict",
-                "Data conflict: " + msg,
+                "The request conflicts with existing data or constraints.",
                 request.getRequestURI()
         );
         return new ResponseEntity<>(errorResponse, HttpStatus.CONFLICT);
@@ -115,7 +115,7 @@ public class GlobalExceptionHandler {
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.NOT_FOUND.value(),
                 "Not Found",
-                "Resource not found: " + request.getRequestURI(),
+                "Resource not found.",
                 request.getRequestURI()
         );
         return new ResponseEntity<>(errorResponse, HttpStatus.NOT_FOUND);
@@ -123,14 +123,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex, HttpServletRequest request) {
-        log.error("Unhandled exception at {}: ", request.getRequestURI(), ex);
-        String detailMessage = ex.getMessage() != null && !ex.getMessage().isBlank()
-                ? ex.getMessage()
-                : "An unexpected error occurred. Please try again later.";
+        log.error("Unhandled exception at {} [correlationId={}]: ", request.getRequestURI(), org.slf4j.MDC.get(CorrelationIdFilter.MDC_KEY), ex);
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "Internal Server Error",
-                detailMessage,
+                "An unexpected error occurred. Please reference the correlation ID if contacting support.",
                 request.getRequestURI()
         );
         return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);

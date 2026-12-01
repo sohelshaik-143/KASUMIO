@@ -133,10 +133,6 @@ public class AssessmentService {
         return attemptService.completeAttempt(attemptId, student);
     }
 
-    public AssessmentResultDto autoTakeAssessment(Long assessmentId, Student student) {
-        return attemptService.autoTakeAssessment(assessmentId, student);
-    }
-
     // Review & Diagnostics Delegations
     public AssessmentResultDto recordRecruiterDecision(Long attemptId, RecruiterDecisionRequest request, User recruiter) {
         return reviewService.recordRecruiterDecision(attemptId, request, recruiter);

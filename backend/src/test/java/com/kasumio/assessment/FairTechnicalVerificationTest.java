@@ -169,7 +169,8 @@ public class FairTechnicalVerificationTest {
     @DisplayName("E2E Fair Technical Verification flow with Self-Assessment, Telemetry, and Recruiter Decision")
     void testE2EFairTechnicalVerificationFlow() throws Exception {
         // 1. Setup recruiter and opportunity
-        User recruiterUser = userRepository.save(new User("lead.recruiter@fairverif.io", "pass123", Role.RECRUITER, null));
+        String recruiterToken = getAuthToken("recruiter.review@fairverif.io", "password123!", Role.RECRUITER, "Elena Vance");
+        User recruiterUser = userRepository.findByEmail("recruiter.review@fairverif.io").orElseThrow();
         Opportunity opp = new Opportunity(
                 recruiterUser,
                 "Senior Java Engineer",
@@ -179,10 +180,10 @@ public class FairTechnicalVerificationTest {
                 WorkType.HYBRID
         );
         opp.setStatus(OpportunityStatus.PUBLISHED);
-        opportunityRepository.save(opp);
+        opp = opportunityRepository.save(opp);
 
-        String candidateToken = getAuthToken("candidate.test@fairverif.io", "password123", Role.STUDENT, "Jordan Reed");
-        String recruiterToken = getAuthToken("recruiter.review@fairverif.io", "password123", Role.RECRUITER, "Elena Vance");
+        String candidateToken = getAuthToken("candidate.test@fairverif.io", "password123!", Role.STUDENT, "Jordan Reed");
+        String otherRecruiterToken = getAuthToken("other.recruiter@fairverif.io", "password123!", Role.RECRUITER, "Other Recruiter");
 
         // 2. Candidate gets assessment blueprint
         MvcResult assmResult = mockMvc.perform(get("/api/assessments/opportunity/" + opp.getId())
@@ -240,8 +241,14 @@ public class FairTechnicalVerificationTest {
         assertThat(resultDto.getSelfAssessmentLevel()).isEqualTo("EXCELLENT");
         assertThat(resultDto.getIntegrityStatus()).isNotNull();
 
-        // 6. Recruiter records decision: VERIFIED
+        // 6. Cross-recruiter decision is rejected (IDOR guard), owner recruiter succeeds
         RecruiterDecisionRequest decisionReq = new RecruiterDecisionRequest(RecruiterDecisionType.VERIFIED, "Demonstrated clean coding practices.");
+        mockMvc.perform(post("/api/assessments/attempts/" + attemptId + "/recruiter-decision")
+                        .header("Authorization", "Bearer " + otherRecruiterToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(decisionReq)))
+                .andExpect(status().isForbidden());
+
         MvcResult decisionResult = mockMvc.perform(post("/api/assessments/attempts/" + attemptId + "/recruiter-decision")
                         .header("Authorization", "Bearer " + recruiterToken)
                         .contentType(MediaType.APPLICATION_JSON)

@@ -13,6 +13,7 @@ import com.kasumio.opportunity.dto.SkillRequirementDto;
 import com.kasumio.skill.Skill;
 import com.kasumio.skill.SkillRepository;
 import com.kasumio.user.Role;
+import com.kasumio.user.UserAdminPort;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +42,9 @@ public class OpportunityDiscoveryIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private UserAdminPort userAdminPort;
 
     @Autowired
     private SkillRepository skillRepository;
@@ -232,9 +236,21 @@ public class OpportunityDiscoveryIntegrationTest {
 
         Long candidateId = objectMapper.readTree(candidatesRes).get(0).get("id").asLong();
 
-        // 3. Promote candidate to verified taxonomy
+        // 3. Recruiter cannot promote candidate; ADMIN promotes candidate to verified taxonomy
         mockMvc.perform(post("/api/discovery/candidates/" + candidateId + "/verify")
                         .header("Authorization", "Bearer " + recruiterToken))
+                .andExpect(status().isForbidden());
+
+        userAdminPort.createAdminUser("admin_tech@kasumio.com", "AdminPass123!", "Tech Admin");
+        String adminLoginRes = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin_tech@kasumio.com\",\"password\":\"AdminPass123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String adminToken = objectMapper.readTree(adminLoginRes).get("token").asText();
+
+        mockMvc.perform(post("/api/discovery/candidates/" + candidateId + "/verify")
+                        .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
 
         // 4. Verify it can now be resolved in the taxonomy

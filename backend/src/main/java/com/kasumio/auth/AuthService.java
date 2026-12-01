@@ -124,6 +124,10 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
 
+        if (user.getStatus() == com.kasumio.user.UserStatus.SUSPENDED) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is suspended. Contact support.");
+        }
+
         Student student = null;
         if (user.getRole() == Role.STUDENT) {
             student = studentRepository.findByUser(user).orElse(null);
@@ -213,12 +217,20 @@ public class AuthService {
         );
     }
 
+    private static final java.util.Set<String> COMMON_PASSWORDS = java.util.Set.of(
+            "password1234", "1234567890", "qwerty1234", "admin12345",
+            "welcome123", "letmein123", "kasumio123", "kasumio2026", "abc1234567"
+    );
+
     private void validatePasswordRequirements(String password) {
         if (password == null || password.length() < 10) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 10 characters long");
         }
         if (password.length() > 128) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must not exceed 128 characters");
+        }
+        if (COMMON_PASSWORDS.contains(password.trim().toLowerCase())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too common. Please choose a stronger password.");
         }
         boolean hasLetter = false;
         boolean hasNonLetter = false;

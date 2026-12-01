@@ -177,7 +177,7 @@ public class OpportunityDiscoveryController {
     }
 
     @PostMapping("/candidates/{id}/verify")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('RECRUITER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Verify and promote technology candidate to confirmed taxonomy")
     public ResponseEntity<Void> verifyCandidate(@PathVariable Long id) {
         User user = SecurityUtils.getCurrentUser(userRepository);
@@ -186,7 +186,7 @@ public class OpportunityDiscoveryController {
     }
 
     @PostMapping("/candidates/{id}/reject")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('RECRUITER')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Reject unconfirmed technology candidate")
     public ResponseEntity<Void> rejectCandidate(@PathVariable Long id) {
         User user = SecurityUtils.getCurrentUser(userRepository);

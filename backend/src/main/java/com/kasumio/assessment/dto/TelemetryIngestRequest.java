@@ -1,18 +1,30 @@
 package com.kasumio.assessment.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
+
 /**
  * Real-time non-punitive assessment signals telemetry payload.
  */
 public class TelemetryIngestRequest {
 
     private Long questionId;
+    @Min(0) @Max(1000)
     private Integer focusChangeCount = 0;
+    @Min(0) @Max(1000)
     private Integer pasteCount = 0;
+    @Min(0) @Max(50000)
     private Integer keystrokeCount = 0;
+    @Min(0) @Max(1000)
     private Integer largeChangesCount = 0;
+    @Min(0) @Max(86400)
     private Long timeSpentSeconds = 0L;
+    @Size(max = 64)
     private String eventType; // "BLUR", "FOCUS", "PASTE", "HEARTBEAT", "SUSTAINED_BLUR"
+    @Size(max = 500)
     private String eventDetail;
+    @Min(0) @Max(86400000)
     private Long blurDurationMs;
 
     public TelemetryIngestRequest() {}

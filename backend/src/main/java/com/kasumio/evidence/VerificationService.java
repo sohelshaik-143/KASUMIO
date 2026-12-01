@@ -62,9 +62,7 @@ public class VerificationService {
                 organization = organizationRepository.findById(explicitOrgId)
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Specified organization does not exist"));
             } else if (verifier.getRole() == Role.ADMIN) {
-                // If admin without explicit org, use first available org or throw
-                organization = organizationRepository.findAll().stream().findFirst()
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "No organization configured for verification attribution"));
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Administrator must specify an organizationId to attribute verification");
             } else {
                 // Recruiter with no organization cannot verify
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Recruiter must be affiliated with an active organization to verify evidence");

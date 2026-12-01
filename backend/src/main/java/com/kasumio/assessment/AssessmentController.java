@@ -75,7 +75,7 @@ public class AssessmentController {
     @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Ingests real-time non-punitive assessment signals telemetry")
     public ResponseEntity<TelemetryResponse> recordTelemetry(@PathVariable Long attemptId,
-                                                             @RequestBody TelemetryIngestRequest request) {
+                                                             @jakarta.validation.Valid @RequestBody TelemetryIngestRequest request) {
         Student student = SecurityUtils.getCurrentStudent(studentRepository, userRepository);
         return ResponseEntity.ok(assessmentService.recordTelemetry(attemptId, request, student));
     }
@@ -189,23 +189,5 @@ public class AssessmentController {
                                                                                         @PathVariable String candidateAlias) {
         User recruiter = SecurityUtils.getCurrentUser(userRepository);
         return ResponseEntity.ok(assessmentService.getCandidateAssessmentByAliasForRecruiter(opportunityId, candidateAlias, recruiter));
-    }
-
-    @PostMapping("/{assessmentId}/agent-take")
-    @PreAuthorize("hasAnyRole('STUDENT', 'RECRUITER', 'ADMIN')")
-    @Operation(summary = "Agent autonomously takes the technical assessment on behalf of the user/candidate")
-    public ResponseEntity<AssessmentResultDto> agentTakeAssessment(@PathVariable Long assessmentId) {
-        User currentUser = SecurityUtils.getCurrentUser(userRepository);
-        Student student;
-        if (currentUser.getRole() == com.kasumio.user.Role.STUDENT) {
-            student = SecurityUtils.getCurrentStudent(studentRepository, userRepository);
-        } else {
-            student = studentRepository.findAll().stream().findFirst()
-                    .orElseGet(() -> {
-                        User studentUser = userRepository.save(new User("candidate.demo@kasumo.internal", "password123", com.kasumio.user.Role.STUDENT, currentUser.getOrganization()));
-                        return studentRepository.save(new Student(studentUser, "Alex Mercer (Verified Candidate)", null, null, null));
-                    });
-        }
-        return ResponseEntity.ok(assessmentService.autoTakeAssessment(assessmentId, student));
     }
 }

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { assessmentApi } from '../../api/assessmentApi';
 import { AssessmentQuestionEditorModal } from './AssessmentQuestionEditorModal';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 export const RecruiterAssessmentBuilderModal = ({
   isOpen,
@@ -71,15 +72,23 @@ export const RecruiterAssessmentBuilderModal = ({
     }
   };
 
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+
   const handleDeleteQuestion = async (qId) => {
-    if (!window.confirm('Are you sure you want to delete this question?')) return;
+    setDeleteConfirmId(qId);
+  };
+
+  const confirmDeleteQuestion = async () => {
+    if (!deleteConfirmId) return;
     try {
       setActionError(null);
-      await assessmentApi.deleteQuestion(assessment.id, qId);
+      await assessmentApi.deleteQuestion(assessment.id, deleteConfirmId);
       setActionSuccess('Question deleted successfully.');
+      setDeleteConfirmId(null);
       loadAssessment();
     } catch (err) {
       setActionError(err.response?.data?.message || 'Failed to delete question.');
+      setDeleteConfirmId(null);
     }
   };
 
@@ -282,6 +291,16 @@ export const RecruiterAssessmentBuilderModal = ({
           onSaved={loadAssessment}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmId)}
+        title="Delete Question"
+        message="Are you sure you want to delete this question? This cannot be undone."
+        confirmLabel="Delete"
+        isDanger
+        onConfirm={confirmDeleteQuestion}
+        onClose={() => setDeleteConfirmId(null)}
+      />
     </div>
   );
 };

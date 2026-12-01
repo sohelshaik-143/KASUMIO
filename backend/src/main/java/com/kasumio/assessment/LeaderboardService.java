@@ -43,6 +43,11 @@ public class LeaderboardService {
 
     @Transactional(readOnly = true)
     public List<LeaderboardEntryDto> getLeaderboard(String skillFilter, String universityFilter) {
+        return getLeaderboard(skillFilter, universityFilter, 0, 50);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LeaderboardEntryDto> getLeaderboard(String skillFilter, String universityFilter, int page, int size) {
         List<AssessmentAttempt> completedAttempts = attemptRepository.findPublicCompletedAttempts();
 
         // Group completed attempts by student
@@ -139,9 +144,16 @@ public class LeaderboardService {
         // Assign rank numbers
         for (int i = 0; i < entries.size(); i++) {
             entries.get(i).setRank(i + 1);
+            // Bucket lastActiveAt to day granularity to avoid leaking exact activity timestamps
+            Instant rawActive = entries.get(i).getLastActiveAt();
+            if (rawActive != null && rawActive.isAfter(Instant.EPOCH)) {
+                entries.get(i).setLastActiveAt(rawActive.truncatedTo(java.time.temporal.ChronoUnit.DAYS));
+            }
         }
 
-        return entries;
+        int fromIndex = Math.min(page * size, entries.size());
+        int toIndex = Math.min(fromIndex + size, entries.size());
+        return entries.subList(fromIndex, toIndex);
     }
 
     @Transactional

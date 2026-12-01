@@ -1,0 +1,57 @@
+/* Namespaced Admin Portal Design Tokens (Control Room + Trust Ledger) */
+.admin-shell {
+  --admin-bg: #f4f6f8;
+  --admin-surface: #ffffff;
+  --admin-text: #17212b;
+  --admin-text-secondary: #475569; /* >= 4.5:1 AA on #F4F6F8 and #FFFFFF */
+  --admin-navy: #17365d;
+  --admin-blue2: #315e8c;
+  --admin-border: #e2e8f0;
+  --admin-muted: #edf2f7;
+  --admin-nav: #111827;
+  --admin-elevated-dark: #1f2937;
+  --admin-action: #2563eb;
+  --admin-cyan-text: #0e7490; /* >= 4.5:1 AA on white */
+  --admin-success-text: #15803d; /* >= 4.5:1 AA on white */
+  --admin-warning-text: #b45309; /* >= 4.5:1 AA on white */
+  --admin-critical-text: #b91c1c; /* >= 4.5:1 AA on white */
+
+  background-color: var(--admin-bg);
+  color: var(--admin-text);
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell *,
+  .admin-shell *::before,
+  .admin-shell *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.admin-card {
+  background-color: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: 0.5rem;
+}
+
+.admin-table th {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--admin-text-secondary);
+  background-color: var(--admin-muted);
+  border-bottom: 1px solid var(--admin-border);
+  padding: 0.625rem 0.875rem;
+  text-align: left;
+}
+
+.admin-table td {
+  font-size: 13px;
+  color: var(--admin-text);
+  border-bottom: 1px solid var(--admin-border);
+  padding: 0.75rem 0.875rem;
+  vertical-align: middle;
+}

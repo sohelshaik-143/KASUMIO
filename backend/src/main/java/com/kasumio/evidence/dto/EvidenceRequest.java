@@ -19,6 +19,7 @@ public class EvidenceRequest {
 
     @NotBlank(message = "Evidence URL is required")
     @URL(message = "Must be a valid URL")
+    @jakarta.validation.constraints.Pattern(regexp = "^https?://.*", message = "Evidence URL must start with http:// or https://")
     @Size(max = 1024, message = "URL cannot exceed 1024 characters")
     private String evidenceUrl;
 

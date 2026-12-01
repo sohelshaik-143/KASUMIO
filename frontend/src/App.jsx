@@ -41,6 +41,18 @@ const AssessmentTakingPage = React.lazy(() => import('./pages/student/Assessment
 const AssessmentResultPage = React.lazy(() => import('./pages/student/AssessmentResultPage').then(m => ({ default: m.AssessmentResultPage })));
 const LeaderboardPage = React.lazy(() => import('./pages/common/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })));
 
+// Lazy-loaded Admin Portal
+const AdminLayout = React.lazy(() => import('./admin/AdminLayout'));
+const AdminOverviewPage = React.lazy(() => import('./admin/pages/AdminOverviewPage'));
+const AdminUsersPage = React.lazy(() => import('./admin/pages/AdminUsersPage'));
+const AdminOrganizationsPage = React.lazy(() => import('./admin/pages/AdminOrganizationsPage'));
+const AdminOpportunitiesPage = React.lazy(() => import('./admin/pages/AdminOpportunitiesPage'));
+const AdminCasesPage = React.lazy(() => import('./admin/pages/AdminCasesPage'));
+const AdminAssessmentsPage = React.lazy(() => import('./admin/pages/AdminAssessmentsPage'));
+const AdminHealthPage = React.lazy(() => import('./admin/pages/AdminHealthPage'));
+const AdminAuditPage = React.lazy(() => import('./admin/pages/AdminAuditPage'));
+const AdminSettingsPage = React.lazy(() => import('./admin/pages/AdminSettingsPage'));
+
 const PageLoader = () => (
   <div className="flex h-screen w-full items-center justify-center bg-slate-50">
     <div className="h-9 w-9 animate-spin rounded-full border-2 border-slate-900 border-t-transparent" />
@@ -128,6 +140,21 @@ export function App() {
                 <Route path="/recruiter/organization" element={<RecruiterOrganizationPage />} />
                 <Route path="/recruiter/settings" element={<RecruiterSettingsPage />} />
                 <Route path="/recruiter/help" element={<RecruiterHelpPage />} />
+              </Route>
+            </Route>
+
+            {/* Admin Portal Layout Route */}
+            <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<AdminOverviewPage />} />
+                <Route path="users" element={<AdminUsersPage />} />
+                <Route path="organizations" element={<AdminOrganizationsPage />} />
+                <Route path="opportunities" element={<AdminOpportunitiesPage />} />
+                <Route path="cases" element={<AdminCasesPage />} />
+                <Route path="assessments" element={<AdminAssessmentsPage />} />
+                <Route path="health" element={<AdminHealthPage />} />
+                <Route path="audit" element={<AdminAuditPage />} />
+                <Route path="settings" element={<AdminSettingsPage />} />
               </Route>
             </Route>
 

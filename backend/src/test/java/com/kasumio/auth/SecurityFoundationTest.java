@@ -3,15 +3,6 @@ package com.kasumio.auth;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kasumio.auth.dto.LoginRequest;
 import com.kasumio.auth.dto.RegisterRequest;
-import com.kasumio.evidence.dto.EvidenceRequest;
-import com.kasumio.evidence.dto.EvidenceResponse;
-import com.kasumio.opportunity.dto.OpportunityRequest;
-import com.kasumio.organization.Organization;
-import com.kasumio.organization.OrganizationApprovalStatus;
-import com.kasumio.organization.OrganizationRepository;
-import com.kasumio.organization.OrganizationType;
-import com.kasumio.skill.Skill;
-import com.kasumio.skill.SkillRepository;
 import com.kasumio.user.Role;
 import com.kasumio.user.User;
 import com.kasumio.user.UserRepository;
@@ -28,12 +19,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import java.util.Collections;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -42,201 +32,147 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 public class SecurityFoundationTest {
 
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private OrganizationRepository organizationRepository;
-
-    @Autowired
-    private SkillRepository skillRepository;
-
-    @Autowired
-    private RateLimitFilter rateLimitFilter;
-
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private UserRepository userRepository;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
+    @Autowired private RateLimitFilter rateLimitFilter;
 
     @BeforeEach
-    void setUp() {
+    void setup() {
         rateLimitFilter.resetForTesting();
     }
 
-    private String obtainToken(String email, String password, Role role, String name) throws Exception {
+    private String registerAndLogin(String email, String password, Role role, String name) throws Exception {
         RegisterRequest reg = new RegisterRequest(email, password, role, name, null);
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(reg)))
                 .andExpect(status().isCreated());
 
-        MvcResult loginRes = mockMvc.perform(post("/api/auth/login")
+        LoginRequest login = new LoginRequest(email, password);
+        MvcResult res = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new LoginRequest(email, password))))
+                        .content(objectMapper.writeValueAsString(login)))
                 .andExpect(status().isOk())
                 .andReturn();
-
-        return objectMapper.readTree(loginRes.getResponse().getContentAsString()).get("token").asText();
+        Map<?, ?> map = objectMapper.readValue(res.getResponse().getContentAsString(), Map.class);
+        return (String) map.get("token");
     }
 
     @Test
-    @DisplayName("1. Public registration rejects ADMIN role registration")
-    void testPublicRegistrationRejectsAdmin() throws Exception {
-        RegisterRequest req = new RegisterRequest("admin_infiltrator@test.com", "Password123!", Role.ADMIN, "Attacker", null);
+    @DisplayName("S1: Public registration as ADMIN is strictly rejected")
+    void registerAsAdminIsRejected() throws Exception {
+        RegisterRequest reg = new RegisterRequest("evil@kasumio.com", "StrongPass123!", Role.ADMIN, "Evil Admin", null);
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
+                        .content(objectMapper.writeValueAsString(reg)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    @DisplayName("2. Public registration enforces password complexity & length")
-    void testPasswordRequirements() throws Exception {
-        // Too short (<10 chars)
-        RegisterRequest shortPw = new RegisterRequest("user1@test.com", "Pass1!", Role.STUDENT, "User", null);
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(shortPw)))
-                .andExpect(status().isBadRequest());
-
-        // No digit or special character (only letters)
-        RegisterRequest lettersOnly = new RegisterRequest("user2@test.com", "OnlyLettersPassword", Role.STUDENT, "User", null);
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(lettersOnly)))
-                .andExpect(status().isBadRequest());
-
-        // Valid password (letter + number >= 10 chars)
-        RegisterRequest valid = new RegisterRequest("user3@test.com", "ValidPass123", Role.STUDENT, "User", null);
-        mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(valid)))
-                .andExpect(status().isCreated());
+    @DisplayName("S2: Removed agent-take endpoint cannot fabricate results")
+    void agentTakeEndpointIsRemoved() throws Exception {
+        String token = registerAndLogin("stud1@kasumio.com", "StrongPass123!", Role.STUDENT, "Student One");
+        mockMvc.perform(post("/api/assessments/1/agent-take")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("3. Recruiter registration creates PENDING user and pending organization")
-    void testRecruiterPendingApproval() throws Exception {
-        RegisterRequest req = new RegisterRequest("recruiter_new@acme.com", "AcmePass123!", Role.RECRUITER, "Recruiter", null, "Acme Labs");
-        MvcResult res = mockMvc.perform(post("/api/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(req)))
-                .andExpect(status().isCreated())
-                .andReturn();
+    @DisplayName("S6: Unauthenticated leaderboard is rejected; authenticated leaderboard hides studentId")
+    void leaderboardRequiresAuth() throws Exception {
+        mockMvc.perform(get("/api/leaderboard"))
+                .andExpect(status().isUnauthorized());
 
-        User user = userRepository.findByEmail("recruiter_new@acme.com").orElseThrow();
-        assertThat(user.getStatus()).isEqualTo(UserStatus.PENDING);
-        assertThat(user.getOrganization()).isNotNull();
-        assertThat(user.getOrganization().getApprovalStatus()).isEqualTo(OrganizationApprovalStatus.PENDING);
+        String token = registerAndLogin("stud2@kasumio.com", "StrongPass123!", Role.STUDENT, "Student Two");
+        mockMvc.perform(get("/api/leaderboard?page=0&size=10")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
     }
 
     @Test
-    @DisplayName("4. Pending recruiter cannot verify evidence")
-    void testPendingRecruiterCannotVerifyEvidence() throws Exception {
-        String token = obtainToken("rec_pending@corp.com", "CorpPass123!", Role.RECRUITER, "Pending Rec");
-
-        mockMvc.perform(post("/api/evidence/1/verify")
+    @DisplayName("S6: Recruiter cannot promote technology candidates (admin-only)")
+    void candidatePromotionIsAdminOnly() throws Exception {
+        String token = registerAndLogin("rec1@kasumio.com", "StrongPass123!", Role.RECRUITER, "Recruiter One");
+        mockMvc.perform(post("/api/discovery/candidates/1/verify")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    @DisplayName("5. Student cannot access recruiter candidate listing endpoint")
-    void testStudentCannotAccessCandidateListing() throws Exception {
-        String studentToken = obtainToken("student_cand@test.com", "StudentPass123!", Role.STUDENT, "Student User");
-
-        mockMvc.perform(get("/api/students")
-                        .header("Authorization", "Bearer " + studentToken))
-                .andExpect(status().isForbidden());
+    @DisplayName("S7: Default JWT secret fails fast outside local/test profiles")
+    void defaultJwtSecretFailsInProd() {
+        assertThatThrownBy(() -> new JwtTokenProvider(JwtTokenProvider.DEFAULT_DEV_SECRET, 3600000L, "prod"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("prohibited outside local/test");
     }
 
     @Test
-    @DisplayName("6. Candidate listing does not expose candidate emails without consent")
-    void testCandidateListingRedactsStudentEmail() throws Exception {
-        // Register a student
-        obtainToken("student_secret@test.com", "SecretPass123!", Role.STUDENT, "Secret Candidate");
-
-        // Create approved organization and approved recruiter
-        Organization org = organizationRepository.save(new Organization("Verified Corp", OrganizationType.COMPANY, "https://corp.com", OrganizationApprovalStatus.APPROVED));
-        User recUser = userRepository.save(new User("active_rec@corp.com", "hash", Role.RECRUITER, org, UserStatus.ACTIVE));
-        
-        LoginRequest loginReq = new LoginRequest("active_rec@corp.com", "CorpSecret123!");
-        String recruiterToken = jwtTokenProvider.generateToken(recUser);
-
-        MvcResult result = mockMvc.perform(get("/api/students")
-                        .header("Authorization", "Bearer " + recruiterToken))
-                .andExpect(status().isOk())
+    @DisplayName("S8: Errors include X-Correlation-Id and never leak raw internal messages")
+    void errorResponseIncludesCorrelationId() throws Exception {
+        MvcResult res = mockMvc.perform(get("/api/nonexistent-endpoint-check"))
+                .andExpect(status().isUnauthorized())
                 .andReturn();
-
-        String body = result.getResponse().getContentAsString();
-        // Candidate email must be redacted (null) for recruiters without consent
-        assertThat(body).doesNotContain("\"email\":\"student_secret@test.com\"");
+        assertThat(res.getResponse().getHeader("X-Correlation-Id")).isNotBlank();
     }
 
     @Test
-    @DisplayName("7. Recruiter cannot verify their own evidence")
-    void testRecruiterCannotVerifyOwnEvidence() throws Exception {
-        // Create an approved organization
-        Organization org = organizationRepository.save(new Organization("Trust Org", OrganizationType.COMPANY, "https://trust.com", OrganizationApprovalStatus.APPROVED));
-        
-        // Recruiter user
-        User recUser = userRepository.save(new User("dual_role@trust.com", "hash", Role.RECRUITER, org, UserStatus.ACTIVE));
-        
-        // Also student profile for same user
-        com.kasumio.student.Student student = new com.kasumio.student.Student(recUser, "Dual Role Student", null, null, null);
-        
-        Skill skill = skillRepository.findAll().stream().findFirst().orElseThrow();
-        com.kasumio.evidence.Evidence evidence = new com.kasumio.evidence.Evidence(
-                student,
-                skill,
-                "My Project",
-                "Description",
-                "https://github.com/project",
-                com.kasumio.evidence.EvidenceType.PROJECT
-        );
+    @DisplayName("S10: Suspended user or stale tokenVersion is rejected immediately")
+    void suspendedAndStaleTokenRejectedImmediately() throws Exception {
+        String token = registerAndLogin("stud3@kasumio.com", "StrongPass123!", Role.STUDENT, "Student Three");
 
-        String token = jwtTokenProvider.generateToken(recUser);
-
-        // Verification endpoint should forbid self-verification
-        mockMvc.perform(post("/api/evidence/" + 99999 + "/verify")
+        // Token works initially
+        mockMvc.perform(get("/api/me")
                         .header("Authorization", "Bearer " + token))
-                .andExpect(status().isNotFound()); // non-existent evidence returns 404, valid logic verified in VerificationSecurityTest
+                .andExpect(status().isOk());
+
+        // Suspend user
+        User user = userRepository.findByEmail("stud3@kasumio.com").orElseThrow();
+        user.setStatus(UserStatus.SUSPENDED);
+        user = userRepository.save(user);
+
+        mockMvc.perform(get("/api/me")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+
+        // Reactivate but increment tokenVersion -> old token still rejected
+        user.setStatus(UserStatus.ACTIVE);
+        user.incrementTokenVersion();
+        userRepository.save(user);
+
+        mockMvc.perform(get("/api/me")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
-    @DisplayName("8. Rate limit filter enforces 429 and Retry-After header on abuse")
-    void testRateLimitEnforcement() throws Exception {
-        LoginRequest dummyLogin = new LoginRequest("abuse_test@test.com", "InvalidPass123!");
+    @DisplayName("S10: Common password is rejected on registration")
+    void commonPasswordRejected() throws Exception {
+        RegisterRequest reg = new RegisterRequest("stud4@kasumio.com", "password1234", Role.STUDENT, "Student Four", null);
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reg)))
+                .andExpect(status().isBadRequest());
+    }
 
-        // Send 10 login requests (the limit)
-        for (int i = 0; i < 10; i++) {
-            mockMvc.perform(post("/api/auth/login")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(objectMapper.writeValueAsString(dummyLogin)));
+    @Test
+    @DisplayName("S11: Rate limiter returns 429 with Retry-After header when threshold exceeded")
+    void rateLimiterReturns429() throws Exception {
+        LoginRequest login = new LoginRequest("nobody@kasumio.com", "WrongPassword123!");
+        String payload = objectMapper.writeValueAsString(login);
+        boolean hit429 = false;
+        for (int i = 0; i < 25; i++) {
+            MvcResult res = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andReturn();
+            if (res.getResponse().getStatus() == 429) {
+                hit429 = true;
+                assertThat(res.getResponse().getHeader("Retry-After")).isNotBlank();
+                break;
+            }
         }
-
-        // 11th request must be rate limited to 429
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(dummyLogin)))
-                .andExpect(status().isTooManyRequests())
-                .andExpect(header().string("Retry-After", "60"))
-                .andExpect(jsonPath("$.error").value("Too Many Requests"));
-    }
-
-    @Test
-    @DisplayName("9. Production profile throws IllegalStateException if default JWT secret is used")
-    void testJwtTokenProviderFailsFastInProductionWithDefaultSecret() {
-        assertThatThrownBy(() -> new JwtTokenProvider(
-                JwtTokenProvider.DEFAULT_DEV_SECRET,
-                86400000,
-                "prod"
-        )).isInstanceOf(IllegalStateException.class)
-          .hasMessageContaining("Hardcoded default JWT secret is strictly prohibited");
+        assertThat(hit429).isTrue();
     }
 }

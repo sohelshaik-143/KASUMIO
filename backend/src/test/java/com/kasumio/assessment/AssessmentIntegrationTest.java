@@ -158,8 +158,9 @@ public class AssessmentIntegrationTest {
                 .andExpect(jsonPath("$.capabilityLevel").isNotEmpty())
                 .andExpect(jsonPath("$.feedbackSummary").isNotEmpty());
 
-        // 8. View Leaderboard
-        mockMvc.perform(get("/api/leaderboard"))
+        // 8. View Leaderboard (authenticated)
+        mockMvc.perform(get("/api/leaderboard")
+                        .header("Authorization", studentToken))
                 .andExpect(status().isOk());
 
         // 9. Recruiter inspects candidate assessment code & feedback

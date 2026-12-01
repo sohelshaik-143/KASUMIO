@@ -35,8 +35,12 @@ public class LeaderboardController {
     @Operation(summary = "Get capability leaderboard ranked by problems solved, score, and verified skills")
     public ResponseEntity<List<LeaderboardEntryDto>> getLeaderboard(
             @RequestParam(required = false) String skill,
-            @RequestParam(required = false) String university) {
-        return ResponseEntity.ok(leaderboardService.getLeaderboard(skill, university));
+            @RequestParam(required = false) String university,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 50);
+        return ResponseEntity.ok(leaderboardService.getLeaderboard(skill, university, safePage, safeSize));
     }
 
     @GetMapping("/privacy")

@@ -46,6 +46,7 @@ public class JwtTokenProvider {
                 .subject(user.getEmail())
                 .claim("id", user.getId())
                 .claim("role", user.getRole().name())
+                .claim("tv", user.getTokenVersion())
                 .claim("organizationId", user.getOrganization() != null ? user.getOrganization().getId() : null)
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -54,12 +55,20 @@ public class JwtTokenProvider {
     }
 
     public String getEmailFromToken(String token) {
-        Claims claims = Jwts.parser()
+        return getClaims(token).getSubject();
+    }
+
+    public Integer getTokenVersionFromToken(String token) {
+        Number tv = getClaims(token).get("tv", Number.class);
+        return tv != null ? tv.intValue() : 0;
+    }
+
+    private Claims getClaims(String token) {
+        return Jwts.parser()
                 .verifyWith(secretKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return claims.getSubject();
     }
 
     public boolean validateToken(String token) {

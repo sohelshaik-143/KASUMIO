@@ -65,6 +65,25 @@ public class Opportunity {
     @Column(name = "verification_status", length = 50)
     private String verificationStatus = "UNVERIFIED";
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
+    @Column(name = "moderation_status", nullable = false, length = 50)
+    private String moderationStatus = "DRAFT";
+
+    @Column(name = "moderated_by")
+    private Long moderatedBy;
+
+    @Column(name = "moderation_reason", columnDefinition = "TEXT")
+    private String moderationReason;
+
+    @Column(name = "moderated_at")
+    private Instant moderatedAt;
+
+    @Column(name = "migrated_approved", nullable = false)
+    private boolean migratedApproved = false;
+
     @Column(name = "compensation")
     private String compensation;
 
@@ -278,4 +297,17 @@ public class Opportunity {
     public void setTags(String tags) {
         this.tags = tags;
     }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
+    public String getModerationStatus() { return moderationStatus; }
+    public void setModerationStatus(String moderationStatus) { this.moderationStatus = moderationStatus; }
+    public Long getModeratedBy() { return moderatedBy; }
+    public void setModeratedBy(Long moderatedBy) { this.moderatedBy = moderatedBy; }
+    public String getModerationReason() { return moderationReason; }
+    public void setModerationReason(String moderationReason) { this.moderationReason = moderationReason; }
+    public Instant getModeratedAt() { return moderatedAt; }
+    public void setModeratedAt(Instant moderatedAt) { this.moderatedAt = moderatedAt; }
+    public boolean isMigratedApproved() { return migratedApproved; }
+    public void setMigratedApproved(boolean migratedApproved) { this.migratedApproved = migratedApproved; }
 }

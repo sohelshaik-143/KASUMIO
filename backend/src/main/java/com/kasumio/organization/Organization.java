@@ -24,6 +24,22 @@ public class Organization {
     @Column(name = "approval_status", nullable = false, length = 50)
     private OrganizationApprovalStatus approvalStatus = OrganizationApprovalStatus.APPROVED;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version = 0L;
+
+    @Column(name = "verification_status", nullable = false, length = 50)
+    private String verificationStatus = "SUBMITTED";
+
+    @Column(name = "reviewed_by")
+    private Long reviewedBy;
+
+    @Column(name = "review_reason", columnDefinition = "TEXT")
+    private String reviewReason;
+
+    @Column(name = "reviewed_at")
+    private java.time.Instant reviewedAt;
+
     public Organization() {}
 
     public Organization(Long id, String name, OrganizationType type, String website) {
@@ -86,7 +102,25 @@ public class Organization {
 
     public void setApprovalStatus(OrganizationApprovalStatus approvalStatus) {
         this.approvalStatus = approvalStatus;
+        if (approvalStatus == OrganizationApprovalStatus.APPROVED) {
+            this.verificationStatus = "VERIFIED";
+        } else if (approvalStatus == OrganizationApprovalStatus.REJECTED) {
+            this.verificationStatus = "REJECTED";
+        } else {
+            this.verificationStatus = "SUBMITTED";
+        }
     }
+
+    public Long getVersion() { return version; }
+    public void setVersion(Long version) { this.version = version; }
+    public String getVerificationStatus() { return verificationStatus; }
+    public void setVerificationStatus(String verificationStatus) { this.verificationStatus = verificationStatus; }
+    public Long getReviewedBy() { return reviewedBy; }
+    public void setReviewedBy(Long reviewedBy) { this.reviewedBy = reviewedBy; }
+    public String getReviewReason() { return reviewReason; }
+    public void setReviewReason(String reviewReason) { this.reviewReason = reviewReason; }
+    public java.time.Instant getReviewedAt() { return reviewedAt; }
+    public void setReviewedAt(java.time.Instant reviewedAt) { this.reviewedAt = reviewedAt; }
 
     public boolean isApproved() {
         return this.approvalStatus == OrganizationApprovalStatus.APPROVED;

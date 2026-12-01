@@ -9,6 +9,7 @@ public class ErrorResponse {
     private String error;
     private String message;
     private String path;
+    private String correlationId;
     private Map<String, String> validationErrors;
 
     public ErrorResponse() {}
@@ -18,6 +19,7 @@ public class ErrorResponse {
         this.error = error;
         this.message = message;
         this.path = path;
+        this.correlationId = org.slf4j.MDC.get(CorrelationIdFilter.MDC_KEY);
         this.timestamp = Instant.now();
     }
 
@@ -26,6 +28,7 @@ public class ErrorResponse {
         this.error = error;
         this.message = message;
         this.path = path;
+        this.correlationId = org.slf4j.MDC.get(CorrelationIdFilter.MDC_KEY);
         this.validationErrors = validationErrors;
         this.timestamp = Instant.now();
     }
@@ -68,6 +71,14 @@ public class ErrorResponse {
 
     public void setPath(String path) {
         this.path = path;
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
+    }
+
+    public void setCorrelationId(String correlationId) {
+        this.correlationId = correlationId;
     }
 
     public Map<String, String> getValidationErrors() {
