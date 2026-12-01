@@ -43,10 +43,23 @@ public class AdminHealthController {
         OutboxService.QueueDepth queue = outboxService.getQueueDepth();
 
         String judgeStatus;
+        String judgeName = "unknown";
+        String judgeReason;
         try {
-            judgeStatus = codeJudge.isAvailable() ? "HEALTHY" : "UNAVAILABLE";
+            judgeName = codeJudge.getJudgeName();
+            if (codeJudge.isAvailable()) {
+                judgeStatus = "HEALTHY";
+                judgeReason = "Connected to " + judgeName;
+            } else if ("DisabledCodeJudge".equalsIgnoreCase(judgeName)) {
+                judgeStatus = "DISABLED";
+                judgeReason = "Intentionally disabled by configuration (kasumio.assessment.judge.type=disabled). Configure an external isolated judge to enable.";
+            } else {
+                judgeStatus = "UNAVAILABLE";
+                judgeReason = judgeName + " is unreachable or failed its health check.";
+            }
         } catch (Exception e) {
             judgeStatus = "UNKNOWN";
+            judgeReason = "Unable to query CodeJudge status.";
         }
 
         String outboxStatus = queue.deadLetter() > 0 ? "DEGRADED" : "HEALTHY";
@@ -65,7 +78,11 @@ public class AdminHealthController {
                 "deadLetter", queue.deadLetter(),
                 "completed", queue.completed()
         ));
-        res.put("codeJudge", Map.of("status", judgeStatus));
+        res.put("codeJudge", Map.of(
+                "status", judgeStatus,
+                "judgeName", judgeName,
+                "reason", judgeReason
+        ));
         return res;
     }
 

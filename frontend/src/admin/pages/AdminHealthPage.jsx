@@ -83,7 +83,9 @@ export const AdminHealthPage = () => {
             <h2 className="text-sm font-semibold font-sans">Isolated Code Judge</h2>
             <StatusBadge status={health?.codeJudge?.status || 'UNKNOWN'} />
           </div>
-          <p className="text-xs text-[#475569]">External code execution adapter availability (disabled in prod until configured).</p>
+          <p className="text-xs text-[#475569]">
+            {health?.codeJudge?.reason || 'External code execution adapter availability.'}
+          </p>
         </div>
       </div>
     </div>
