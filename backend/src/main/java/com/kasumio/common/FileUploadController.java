@@ -86,11 +86,30 @@ public class FileUploadController {
 
         User currentUser = SecurityUtils.getCurrentUser(userRepository);
 
-        String filename = "avatar_" + currentUser.getId() + "_" + System.currentTimeMillis() + "." + extension;
+        String filename = "avatar_" + java.util.UUID.randomUUID() + "." + extension;
         Path targetPath = UPLOAD_DIR.resolve(filename);
 
         try {
-            Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+            if ("jpg".equals(extension) || "png".equals(extension)) {
+                java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(file.getInputStream());
+                if (img == null || img.getWidth() <= 0 || img.getHeight() <= 0
+                        || img.getWidth() > 4096 || img.getHeight() > 4096) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or oversized image dimensions.");
+                }
+                int imageType = "png".equals(extension)
+                        ? java.awt.image.BufferedImage.TYPE_INT_ARGB
+                        : java.awt.image.BufferedImage.TYPE_INT_RGB;
+                java.awt.image.BufferedImage sanitized = new java.awt.image.BufferedImage(
+                        img.getWidth(), img.getHeight(), imageType);
+                java.awt.Graphics2D g = sanitized.createGraphics();
+                g.drawImage(img, 0, 0, null);
+                g.dispose();
+                javax.imageio.ImageIO.write(sanitized, extension, targetPath.toFile());
+            } else {
+                Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (ResponseStatusException rse) {
+            throw rse;
         } catch (IOException e) {
             log.error("Failed to store uploaded avatar image", e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save profile photo.");
@@ -143,13 +162,10 @@ public class FileUploadController {
     }
 
     private String validateAndExtractImageExtension(MultipartFile file) {
-        String contentType = file.getContentType();
-        String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename().toLowerCase() : "";
-
         byte[] header = new byte[12];
         try (InputStream is = file.getInputStream()) {
             int read = is.read(header);
-            if (read < 4) {
+            if (read < 12) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image file format.");
             }
         } catch (IOException e) {
@@ -169,17 +185,6 @@ public class FileUploadController {
         // WebP: RIFF ... WEBP
         if (header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F' &&
             header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P') {
-            return "webp";
-        }
-
-        // Fallback check against known content types
-        if ("image/jpeg".equalsIgnoreCase(contentType) || "image/jpg".equalsIgnoreCase(contentType) || originalFilename.endsWith(".jpg") || originalFilename.endsWith(".jpeg")) {
-            return "jpg";
-        }
-        if ("image/png".equalsIgnoreCase(contentType) || originalFilename.endsWith(".png")) {
-            return "png";
-        }
-        if ("image/webp".equalsIgnoreCase(contentType) || originalFilename.endsWith(".webp")) {
             return "webp";
         }
 

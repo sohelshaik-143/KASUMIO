@@ -47,7 +47,23 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        var argon2 = org.springframework.security.crypto.argon2.Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+        var bcrypt = new BCryptPasswordEncoder();
+        return new PasswordEncoder() {
+            @Override
+            public String encode(CharSequence rawPassword) {
+                return argon2.encode(rawPassword);
+            }
+
+            @Override
+            public boolean matches(CharSequence rawPassword, String encodedPassword) {
+                if (encodedPassword == null) return false;
+                if (encodedPassword.startsWith("$argon2")) {
+                    return argon2.matches(rawPassword, encodedPassword);
+                }
+                return bcrypt.matches(rawPassword, encodedPassword);
+            }
+        };
     }
 
     @Bean
@@ -60,9 +76,21 @@ public class SecurityConfig {
         boolean isDevOrLocal = Arrays.stream(environment.getActiveProfiles())
                 .anyMatch(p -> "local".equalsIgnoreCase(p) || "dev".equalsIgnoreCase(p) || "test".equalsIgnoreCase(p));
 
+        var csrfRepo = org.springframework.security.web.csrf.CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfRepo.setCookieCustomizer(c -> c.sameSite("Strict").path("/"));
+        var csrfHandler = new org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler();
+        csrfHandler.setCsrfRequestAttributeName(null);
+
         http
             .cors(Customizer.withDefaults())
-            .csrf(AbstractHttpConfigurer::disable)
+            .csrf(csrf -> csrf
+                .csrfTokenRepository(csrfRepo)
+                .csrfTokenRequestHandler(csrfHandler)
+                .ignoringRequestMatchers(request -> {
+                    String uri = request.getRequestURI();
+                    return !uri.startsWith("/api/admin") || "/api/admin/auth/login".equals(uri);
+                })
+            )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(headers -> headers
                 .contentTypeOptions(Customizer.withDefaults())
@@ -81,6 +109,10 @@ public class SecurityConfig {
                 auth.requestMatchers("/uploads/**").permitAll();
                 // Public auth endpoints
                 auth.requestMatchers("/api/auth/**").permitAll();
+                // Multi-step admin auth endpoints (enforced by JwtAuthenticationFilter + AdminAuthController)
+                auth.requestMatchers("/api/admin/auth/login", "/api/admin/auth/csrf", "/api/admin/auth/status",
+                        "/api/admin/auth/webauthn/**", "/api/admin/auth/face/**", "/api/admin/auth/recovery",
+                        "/api/admin/auth/logout").permitAll();
                 // Public health check
                 auth.requestMatchers(HttpMethod.GET, "/", "/api", "/api/health").permitAll();
                 if (isDevOrLocal) {

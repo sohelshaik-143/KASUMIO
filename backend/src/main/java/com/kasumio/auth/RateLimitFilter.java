@@ -31,7 +31,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final int adminAuthLimitPerMin;
     private final int readLimitPerMin;
 
+    private static final int MAX_BUCKETS = 10_000;
+    private static final long MAX_STALE_WINDOW_MS = 3_600_000L;
+
     private final Map<String, Deque<Long>> requestLog = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicInteger requestCounter = new java.util.concurrent.atomic.AtomicInteger();
 
     public RateLimitFilter(
             @Value("${kasumio.ratelimit.login-per-min:20}") int loginLimitPerMin,
@@ -67,8 +71,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         Rule rule = resolveRule(uri, method);
         if (rule != null) {
-            String clientKey = resolveClientIp(request) + ":" + rule.bucketKey();
             long now = System.currentTimeMillis();
+            if (requestCounter.incrementAndGet() % 256 == 0 || requestLog.size() > MAX_BUCKETS) {
+                evictStaleBuckets(now);
+            }
+            String clientKey = resolveClientIp(request) + ":" + rule.bucketKey();
 
             Deque<Long> timestamps = requestLog.computeIfAbsent(clientKey, k -> new ArrayDeque<>());
             synchronized (timestamps) {
@@ -97,7 +104,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (uri.startsWith("/api/auth/login") && "POST".equalsIgnoreCase(method)) {
             return new Rule("login", loginLimitPerMin, 60_000L);
         }
-        if ((uri.startsWith("/api/admin/mfa") || uri.startsWith("/api/admin/reauth")) && "POST".equalsIgnoreCase(method)) {
+        if ((uri.startsWith("/api/admin/auth") || uri.startsWith("/api/admin/mfa") || uri.startsWith("/api/admin/reauth")) && "POST".equalsIgnoreCase(method)) {
             return new Rule("admin-auth", adminAuthLimitPerMin, 60_000L);
         }
         if (uri.startsWith("/api/evidence") && ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method))) {
@@ -116,6 +123,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return new Rule("api-read", readLimitPerMin, 60_000L);
         }
         return null;
+    }
+
+    private void evictStaleBuckets(long now) {
+        requestLog.entrySet().removeIf(entry -> {
+            Deque<Long> q = entry.getValue();
+            synchronized (q) {
+                while (!q.isEmpty() && now - q.peekFirst() > MAX_STALE_WINDOW_MS) {
+                    q.pollFirst();
+                }
+                return q.isEmpty();
+            }
+        });
+        if (requestLog.size() > MAX_BUCKETS) {
+            requestLog.clear();
+        }
     }
 
     private String resolveClientIp(HttpServletRequest request) {

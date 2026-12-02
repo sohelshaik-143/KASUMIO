@@ -56,6 +56,13 @@ public class AssessmentIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(registerReq)));
 
+        userRepository.findByEmail(email.toLowerCase()).ifPresent(u -> {
+            if (u.getStatus() != com.kasumio.user.UserStatus.ACTIVE) {
+                u.setStatus(com.kasumio.user.UserStatus.ACTIVE);
+                userRepository.save(u);
+            }
+        });
+
         LoginRequest loginReq = new LoginRequest(email, password);
         MvcResult res = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

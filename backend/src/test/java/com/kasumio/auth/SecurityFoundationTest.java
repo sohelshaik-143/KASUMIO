@@ -50,6 +50,13 @@ public class SecurityFoundationTest {
                         .content(objectMapper.writeValueAsString(reg)))
                 .andExpect(status().isCreated());
 
+        userRepository.findByEmail(email.toLowerCase()).ifPresent(u -> {
+            if (u.getStatus() != UserStatus.ACTIVE) {
+                u.setStatus(UserStatus.ACTIVE);
+                userRepository.save(u);
+            }
+        });
+
         LoginRequest login = new LoginRequest(email, password);
         MvcResult res = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -101,11 +108,13 @@ public class SecurityFoundationTest {
     }
 
     @Test
-    @DisplayName("S7: Default JWT secret fails fast outside local/test profiles")
-    void defaultJwtSecretFailsInProd() {
-        assertThatThrownBy(() -> new JwtTokenProvider(JwtTokenProvider.DEFAULT_DEV_SECRET, 3600000L, "prod"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("prohibited outside local/test");
+    @DisplayName("S7: Committed default JWT secret fails fast in all profiles")
+    void defaultJwtSecretFailsInAllProfiles() {
+        for (String profile : new String[]{"prod", "local", "test"}) {
+            assertThatThrownBy(() -> new JwtTokenProvider(JwtTokenProvider.OLD_COMMITTED_SECRET, 3600000L, profile))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("prohibited");
+        }
     }
 
     @Test
@@ -130,6 +139,14 @@ public class SecurityFoundationTest {
         // Suspend user
         User user = userRepository.findByEmail("stud3@kasumio.com").orElseThrow();
         user.setStatus(UserStatus.SUSPENDED);
+        user = userRepository.save(user);
+
+        mockMvc.perform(get("/api/me")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+
+        // Pending user is also rejected across all roles
+        user.setStatus(UserStatus.PENDING);
         user = userRepository.save(user);
 
         mockMvc.perform(get("/api/me")

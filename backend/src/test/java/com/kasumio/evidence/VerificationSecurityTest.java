@@ -116,6 +116,10 @@ public class VerificationSecurityTest {
 
         // 4. Unauthorized: Recruiter without organization affiliation -> 403 Forbidden
         String unaffiliatedRecruiterToken = registerAndGetToken("unaffiliated@example.com", Role.RECRUITER, "Solo Recruiter", null);
+        userRepository.findByEmail("unaffiliated@example.com").ifPresent(u -> {
+            u.setStatus(com.kasumio.user.UserStatus.ACTIVE);
+            userRepository.save(u);
+        });
         mockMvc.perform(post("/api/evidence/" + evidenceId + "/verify")
                         .header("Authorization", "Bearer " + unaffiliatedRecruiterToken))
                 .andExpect(status().isForbidden());

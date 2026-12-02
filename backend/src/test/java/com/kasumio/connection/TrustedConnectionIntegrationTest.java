@@ -45,6 +45,9 @@ public class TrustedConnectionIntegrationTest {
     @Autowired
     private SkillRepository skillRepository;
 
+    @Autowired
+    private com.kasumio.user.UserRepository userRepository;
+
     private String registerAndGetToken(String email, Role role, String name, Long orgId) throws Exception {
         RegisterRequest req = new RegisterRequest(email, "password123", role, name, orgId);
         String res = mockMvc.perform(post("/api/auth/register")
@@ -54,6 +57,12 @@ public class TrustedConnectionIntegrationTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
+        userRepository.findByEmail(email.toLowerCase()).ifPresent(u -> {
+            if (u.getStatus() != com.kasumio.user.UserStatus.ACTIVE) {
+                u.setStatus(com.kasumio.user.UserStatus.ACTIVE);
+                userRepository.save(u);
+            }
+        });
         return objectMapper.readTree(res).get("token").asText();
     }
 

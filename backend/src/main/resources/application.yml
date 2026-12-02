@@ -10,7 +10,7 @@ spring:
   application:
     name: kasumio-backend
   profiles:
-    active: ${SPRING_PROFILES_ACTIVE:local}
+    active: ${SPRING_PROFILES_ACTIVE:safe}
 
   datasource:
     url: ${DB_URL:jdbc:h2:mem:kasumio_db;DB_CLOSE_DELAY=-1;MODE=MySQL;DATABASE_TO_LOWER=TRUE}
@@ -39,8 +39,25 @@ spring:
 
 kasumio:
   jwt:
-    secret: ${JWT_SECRET:kasumio_super_secure_jwt_secret_key_with_at_least_256_bits_length_123456}
+    secret: ${JWT_SECRET:}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+    admin-expiration-ms: ${ADMIN_JWT_EXPIRATION_MS:900000} # 15 minutes
+    admin-preauth-expiration-ms: ${ADMIN_PREAUTH_EXPIRATION_MS:300000} # 5 minutes
+  admin:
+    owner-email: ${ADMIN_OWNER_EMAIL:}
+    auth-enabled: ${ADMIN_AUTH_ENABLED:false}
+    session-max-age-ms: ${ADMIN_SESSION_MAX_AGE_MS:14400000} # 4 hours capped sliding renewal
+    cookie-secure: ${ADMIN_COOKIE_SECURE:true}
+    webauthn:
+      rp-id: ${ADMIN_WEBAUTHN_RP_ID:localhost}
+      rp-name: ${ADMIN_WEBAUTHN_RP_NAME:KASUMIO Admin}
+      allowed-origins: ${ADMIN_WEBAUTHN_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+    face:
+      enabled: ${FACE_VERIFICATION_ENABLED:false}
+      provider-url: ${FACE_VERIFICATION_PROVIDER_URL:}
+      timeout-ms: ${FACE_VERIFICATION_TIMEOUT_MS:5000}
+      encryption-key: ${FACE_EMBEDDING_ENCRYPTION_KEY:}
+      retention-days: ${FACE_RETENTION_DAYS:365}
   assessment:
     code-execution:
       enabled: ${CODE_EXECUTION_ENABLED:false}

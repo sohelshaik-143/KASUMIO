@@ -23,8 +23,9 @@ spring:
 
 kasumio:
   jwt:
-    secret: kasumio_super_secure_jwt_secret_key_with_at_least_256_bits_length_123456
     expiration-ms: 86400000
+  admin:
+    cookie-secure: false
   assessment:
     code-execution:
       enabled: false

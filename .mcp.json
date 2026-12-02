@@ -4,11 +4,8 @@
       "type": "stdio",
       "command": "npx",
       "args": [
-        "-y",
-        "@playwright/mcp@latest",
+        "@playwright/mcp@0.0.28",
         "--headless",
-        "--no-sandbox",
-        "--install",
         "--executable-path",
         "/home/agent/.cache/ms-playwright/chromium-1208/chrome-linux/chrome"
       ],
@@ -18,8 +15,7 @@
       "type": "stdio",
       "command": "npx",
       "args": [
-        "-y",
-        "@upstash/context7-mcp"
+        "@upstash/context7-mcp@1.0.14"
       ],
       "env": {}
     },
@@ -27,8 +23,7 @@
       "type": "stdio",
       "command": "npx",
       "args": [
-        "-y",
-        "@modelcontextprotocol/server-sequential-thinking"
+        "@modelcontextprotocol/server-sequential-thinking@2025.7.1"
       ]
     }
   }

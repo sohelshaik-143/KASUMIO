@@ -6,7 +6,7 @@ services:
     dockerContext: backend
     plan: free
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
@@ -20,3 +20,11 @@ services:
         generateValue: true
       - key: FRONTEND_URL
         value: https://kasumio.vercel.app
+      - key: ADMIN_OWNER_EMAIL
+        sync: false
+      - key: ADMIN_AUTH_ENABLED
+        value: "true"
+      - key: FACE_VERIFICATION_ENABLED
+        value: "false"
+      - key: CODE_EXECUTION_ENABLED
+        value: "false"

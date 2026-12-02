@@ -22,6 +22,7 @@ public class StudentController {
     }
 
     @GetMapping("/profile")
+    @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Get current authenticated student's profile")
     public ResponseEntity<StudentProfileResponse> getCurrentProfile() {
         return ResponseEntity.ok(studentService.getCurrentProfile());
@@ -35,18 +36,21 @@ public class StudentController {
     }
 
     @PutMapping("/profile")
+    @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Create or update current authenticated student's profile")
     public ResponseEntity<StudentProfileResponse> updateProfile(@Valid @RequestBody StudentProfileRequest request) {
         return ResponseEntity.ok(studentService.updateProfile(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('STUDENT', 'RECRUITER', 'ADMIN')")
     @Operation(summary = "Get student profile by ID (Owner, authorized recruiter, or admin)")
     public ResponseEntity<StudentProfileResponse> getProfileById(@PathVariable Long id) {
         return ResponseEntity.ok(studentService.getProfileById(id));
     }
 
     @GetMapping("/dashboard")
+    @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Get truthful, calculated dashboard statistics for authenticated student")
     public ResponseEntity<StudentDashboardResponse> getDashboardMetrics() {
         return ResponseEntity.ok(studentService.getDashboardMetrics());

@@ -127,18 +127,12 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
 
-        if (user.getStatus() == com.kasumio.user.UserStatus.SUSPENDED) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is suspended. Contact support.");
+        if (user.getStatus() != com.kasumio.user.UserStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is not active. Contact support.");
         }
 
-        if (user.getRole() == Role.ADMIN && adminMfaVerifier.isPresent() && adminMfaVerifier.get().isMfaEnabled(user.getId())) {
-            String code = request.getTotpCode();
-            if (!StringUtils.hasText(code)) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "MFA verification code required for administrator login");
-            }
-            if (!adminMfaVerifier.get().verifyCodeOrRecovery(user.getId(), code)) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid MFA or recovery code");
-            }
+        if (user.getRole() == Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator authentication requires the multi-step admin portal.");
         }
 
         Student student = null;

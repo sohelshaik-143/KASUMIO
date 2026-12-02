@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '../api/authApi';
+import api from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -23,7 +24,8 @@ export const AuthProvider = ({ children }) => {
 
   const [loading, setLoading] = useState(() => {
     try {
-      return !!localStorage.getItem('kasumio_token');
+      const isAdminPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+      return !!localStorage.getItem('kasumio_token') || isAdminPath;
     } catch {
       return false;
     }
@@ -31,6 +33,25 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const initAuth = async () => {
+      const isAdminPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+      if (isAdminPath) {
+        try {
+          const res = await api.get('/admin/session');
+          setUser({
+            id: res.data.userId,
+            email: res.data.email,
+            role: 'ADMIN',
+            adminRole: res.data.roleName,
+            permissions: res.data.permissions,
+          });
+        } catch {
+          setUser(null);
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
+
       const storedToken = localStorage.getItem('kasumio_token');
       if (storedToken) {
         try {
@@ -58,6 +79,18 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
+  const setAdminAuthenticated = (adminData) => {
+    // Admin session is stored in an HttpOnly cookie, never localStorage
+    localStorage.removeItem('kasumio_token');
+    localStorage.removeItem('kasumio_user');
+    setToken(null);
+    setUser({
+      email: adminData.email,
+      role: 'ADMIN',
+      amr: adminData.amr || [],
+    });
+  };
+
   const register = async (formData) => {
     const data = await authApi.register(formData);
     localStorage.setItem('kasumio_token', data.token);
@@ -67,11 +100,19 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const wasAdmin = (user?.role || '').toUpperCase() === 'ADMIN';
     localStorage.removeItem('kasumio_token');
     localStorage.removeItem('kasumio_user');
     setToken(null);
     setUser(null);
+    if (wasAdmin) {
+      try {
+        await api.post('/admin/logout');
+      } catch {
+        // Ignore logout network error
+      }
+    }
   };
 
   const refreshUser = async () => {
@@ -90,20 +131,19 @@ export const AuthProvider = ({ children }) => {
   const isAdmin = roleUpper === 'ADMIN' || roleUpper === 'ROLE_ADMIN';
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        token,
-        loading,
-        login,
-        register,
-        logout,
-        refreshUser,
-        isStudent,
-        isRecruiter,
-        isAdmin,
-      }}
-    >
+    <AuthContext.Provider value={{
+      user,
+      token,
+      loading,
+      login,
+      setAdminAuthenticated,
+      register,
+      logout,
+      refreshUser,
+      isStudent,
+      isRecruiter,
+      isAdmin
+    }}>
       {children}
     </AuthContext.Provider>
   );

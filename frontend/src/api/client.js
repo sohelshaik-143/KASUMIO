@@ -84,18 +84,25 @@ export const notifyWakeupStatus = (isWaking, details = {}) => {
 const api = axios.create({
   baseURL: getBaseUrl(),
   timeout: 60000, // 60-second timeout to accommodate free-tier Render cold starts (30-50s)
+  withCredentials: true,
+  xsrfCookieName: 'XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Attach JWT token to requests if present and sync dynamic baseURL
+// Attach JWT token to non-admin requests if present and sync dynamic baseURL
 api.interceptors.request.use((config) => {
   config.baseURL = getBaseUrl();
 
-  const token = getStorageItem('kasumio_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const url = config.url || '';
+  const isAdminRoute = url.startsWith('/admin') || url.includes('/api/admin');
+  if (!isAdminRoute) {
+    const token = getStorageItem('kasumio_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
   }
   return config;
 }, (error) => {
@@ -145,9 +152,10 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       if (typeof window !== 'undefined' && !window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
         try {
+          const isAdminPath = window.location.pathname.startsWith('/admin');
           localStorage.removeItem('kasumio_token');
           localStorage.removeItem('kasumio_user');
-          window.location.href = '/login';
+          window.location.href = isAdminPath ? '/admin/login' : '/login';
         } catch {
           // Ignore
         }

@@ -13,6 +13,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/career-goals")
+@org.springframework.security.access.prepost.PreAuthorize("hasRole('STUDENT')")
 @Tag(name = "Career Goals", description = "Student career goals and target role definition")
 public class CareerGoalController {
 

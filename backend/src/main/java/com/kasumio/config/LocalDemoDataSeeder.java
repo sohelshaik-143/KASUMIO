@@ -51,16 +51,7 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
                     return organizationRepository.save(org);
                 });
 
-        // 1. Clean admin account
-        if (userRepository.findByEmail("admin@kasumio.com").isEmpty()) {
-            User admin = new User();
-            admin.setEmail("admin@kasumio.com");
-            admin.setFullName("Administrator");
-            admin.setPasswordHash(passwordEncoder.encode("password123"));
-            admin.setRole(Role.ADMIN);
-            admin.setStatus(UserStatus.ACTIVE);
-            userRepository.save(admin);
-        }
+        // Admin account is NEVER seeded with a known password. Use the one-time CLI/env bootstrap.
 
         // 2. Clean recruiter account - 0 opportunities, 0 candidates
         if (userRepository.findByEmail("recruiter@kasumio.com").isEmpty()) {

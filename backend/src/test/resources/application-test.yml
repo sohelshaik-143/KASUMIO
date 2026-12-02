@@ -36,6 +36,15 @@ kasumio:
   jwt:
     secret: kasumio_test_secret_key_with_at_least_256_bits_for_unit_and_integration_tests_123456
     expiration-ms: 3600000
+  admin:
+    owner-email: owner.test@kasumio.com
+    auth-enabled: true
+    cookie-secure: false
+    webauthn:
+      rp-id: localhost
+      allowed-origins: http://localhost:3000,http://localhost:8080
+    face:
+      enabled: false
   assessment:
     code-execution:
       enabled: true

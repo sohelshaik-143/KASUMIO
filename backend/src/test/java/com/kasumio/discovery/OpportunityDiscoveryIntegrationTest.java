@@ -58,6 +58,9 @@ public class OpportunityDiscoveryIntegrationTest {
     @Autowired
     private TechnologyCandidateService candidateService;
 
+    @Autowired
+    private com.kasumio.user.UserRepository userRepository;
+
     private String registerAndGetToken(String email, Role role, String name, Long orgId) throws Exception {
         RegisterRequest req = new RegisterRequest(email, "password123", role, name, orgId);
         String res = mockMvc.perform(post("/api/auth/register")
@@ -67,6 +70,12 @@ public class OpportunityDiscoveryIntegrationTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
+        userRepository.findByEmail(email.toLowerCase()).ifPresent(u -> {
+            if (u.getStatus() != com.kasumio.user.UserStatus.ACTIVE) {
+                u.setStatus(com.kasumio.user.UserStatus.ACTIVE);
+                userRepository.save(u);
+            }
+        });
         return objectMapper.readTree(res).get("token").asText();
     }
 
@@ -241,16 +250,13 @@ public class OpportunityDiscoveryIntegrationTest {
                         .header("Authorization", "Bearer " + recruiterToken))
                 .andExpect(status().isForbidden());
 
-        userAdminPort.createAdminUser("admin_tech@kasumio.com", "AdminPass123!", "Tech Admin");
-        String adminLoginRes = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"admin_tech@kasumio.com\",\"password\":\"AdminPass123!\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String adminToken = objectMapper.readTree(adminLoginRes).get("token").asText();
-
+        userRepository.findByEmail("owner.test@kasumio.com").orElseGet(() -> {
+            com.kasumio.user.User admin = new com.kasumio.user.User("owner.test@kasumio.com", "hash", Role.ADMIN, null, com.kasumio.user.UserStatus.ACTIVE);
+            admin.setFullName("Platform Owner");
+            return userRepository.save(admin);
+        });
         mockMvc.perform(post("/api/discovery/candidates/" + candidateId + "/verify")
-                        .header("Authorization", "Bearer " + adminToken))
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("owner.test@kasumio.com").roles("ADMIN")))
                 .andExpect(status().isOk());
 
         // 4. Verify it can now be resolved in the taxonomy
