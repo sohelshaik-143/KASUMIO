@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, Lock, Mail, Fingerprint, KeyRound, Camera } from 'lucide-react';
-import api, { wakeBackend } from '../../api/client';
+import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { Alert } from '../../components/common/Alert';
 import { Field } from '../../components/common/Field';
@@ -62,7 +62,6 @@ export const AdminLoginPage = () => {
 
     try {
       setSubmitting(true);
-      await wakeBackend();
       const res = await api.post('/admin/auth/login', {
         email: email.trim(),
         password,
