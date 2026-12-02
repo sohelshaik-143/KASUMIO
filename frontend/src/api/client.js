@@ -110,10 +110,13 @@ api.interceptors.request.use((config) => {
 });
 
 const IDEMPOTENT_METHODS = new Set(['get', 'head', 'options', 'put', 'delete']);
+let lastServerSuccessAt = 0;
+let activeWakePromise = null;
 
 // Response interceptor with bounded retries, wakeup broadcasting, and enhanced diagnostics
 api.interceptors.response.use(
   (response) => {
+    lastServerSuccessAt = Date.now();
     notifyWakeupStatus(false, { resolved: true });
     return response;
   },
@@ -138,9 +141,9 @@ api.interceptors.response.use(
 
         console.warn(`[KASUMIO API] Backend server waking up (Render free tier cold start). Retrying attempt ${config.__retryCount}/${maxRetries}...`);
         
-        // Progressive backoff: 4s for first retry, 8s for second, 10s for third
-        const retryDelays = [4000, 8000, 10000];
-        const delay = retryDelays[config.__retryCount - 1] || 8000;
+        // Progressive backoff: 3s, 5s, 8s, 10s, 10s
+        const retryDelays = [3000, 5000, 8000, 10000, 10000];
+        const delay = retryDelays[config.__retryCount - 1] || 10000;
         await new Promise((resolve) => setTimeout(resolve, delay));
         return api(config);
       }
@@ -203,6 +206,58 @@ export const checkBackendHealth = async (timeoutMs = 35000) => {
   } catch {
     return false;
   }
+};
+
+/**
+ * Ensures the backend server is awake before critical requests (e.g. login).
+ * Uses a 60s freshness window and deduplicates concurrent wake-up probes.
+ */
+export const wakeBackend = async ({ force = false } = {}) => {
+  if (!force && lastServerSuccessAt && Date.now() - lastServerSuccessAt < 60000) {
+    return true;
+  }
+  if (activeWakePromise) {
+    return activeWakePromise;
+  }
+
+  activeWakePromise = api
+    .get('/health', { timeout: 20000, __maxRetries: 5 })
+    .then((res) => res.data?.status === 'UP')
+    .catch(() => false)
+    .finally(() => {
+      activeWakePromise = null;
+    });
+
+  return activeWakePromise;
+};
+
+/**
+ * Starts a periodic keep-alive ping while the browser tab is visible
+ * so free-tier backends (e.g. Render) do not sleep during active sessions.
+ * @returns {Function} cleanup function
+ */
+export const startKeepAlive = (intervalMs = 10 * 60 * 1000) => {
+  wakeBackend().catch(() => {});
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return () => {};
+  }
+  const timer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      wakeBackend({ force: true }).catch(() => {});
+    }
+  }, intervalMs);
+
+  const handleVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      wakeBackend().catch(() => {});
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibility);
+
+  return () => {
+    window.clearInterval(timer);
+    document.removeEventListener('visibilitychange', handleVisibility);
+  };
 };
 
 export default api;

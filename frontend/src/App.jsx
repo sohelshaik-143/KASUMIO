@@ -1,10 +1,11 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { KasumoLayout } from './components/layout/KasumoLayout';
 import { ServerWakeupBanner } from './components/common/ServerWakeupBanner';
+import { startKeepAlive } from './api/client';
 
 // Dynamic lazy imports for route-based chunking
 const LoginPage = React.lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
@@ -82,6 +83,10 @@ const SettingsDispatcher = () => {
 };
 
 export function App() {
+  useEffect(() => {
+    return startKeepAlive();
+  }, []);
+
   return (
     <Router>
       <ThemeProvider>

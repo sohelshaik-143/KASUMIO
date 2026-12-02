@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { wakeBackend } from '../api/client';
 import { Alert } from '../components/common/Alert';
 import { Field } from '../components/common/Field';
 import { Lock, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
@@ -27,6 +28,7 @@ export const LoginPage = () => {
     try {
       setSubmitting(true);
       setError(null);
+      await wakeBackend();
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err) {
