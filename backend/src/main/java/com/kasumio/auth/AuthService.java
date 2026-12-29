@@ -29,6 +29,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final Optional<AdminMfaVerifier> adminMfaVerifier;
+    private final org.springframework.core.env.Environment environment;
 
     public AuthService(
             UserRepository userRepository,
@@ -36,13 +37,15 @@ public class AuthService {
             OrganizationRepository organizationRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenProvider jwtTokenProvider,
-            Optional<AdminMfaVerifier> adminMfaVerifier) {
+            Optional<AdminMfaVerifier> adminMfaVerifier,
+            org.springframework.core.env.Environment environment) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.organizationRepository = organizationRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.adminMfaVerifier = adminMfaVerifier;
+        this.environment = environment;
     }
 
     @Transactional
@@ -67,7 +70,7 @@ public class AuthService {
         com.kasumio.user.UserStatus userStatus = com.kasumio.user.UserStatus.ACTIVE;
 
         if (role == Role.RECRUITER) {
-            // Recruiters start PENDING until an admin approves their organization
+            // Public recruiter registrations always start PENDING until reviewed/approved by an administrator
             userStatus = com.kasumio.user.UserStatus.PENDING;
             if (StringUtils.hasText(request.getOrganizationName())) {
                 String orgName = request.getOrganizationName().trim();
@@ -77,15 +80,9 @@ public class AuthService {
                                 com.kasumio.organization.OrganizationType.COMPANY,
                                 null,
                                 com.kasumio.organization.OrganizationApprovalStatus.PENDING)));
-                if (organization.getApprovalStatus() == com.kasumio.organization.OrganizationApprovalStatus.APPROVED) {
-                    userStatus = com.kasumio.user.UserStatus.ACTIVE;
-                }
             } else if (request.getOrganizationId() != null) {
                 organization = organizationRepository.findById(request.getOrganizationId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Specified organization does not exist"));
-                if (organization.getApprovalStatus() == com.kasumio.organization.OrganizationApprovalStatus.APPROVED) {
-                    userStatus = com.kasumio.user.UserStatus.ACTIVE;
-                }
             }
         }
 
@@ -110,7 +107,9 @@ public class AuthService {
             student = studentRepository.save(student);
         }
 
-        String token = jwtTokenProvider.generateToken(user);
+        String token = userStatus == com.kasumio.user.UserStatus.ACTIVE
+                ? jwtTokenProvider.generateToken(user)
+                : null;
         UserDto userDto = buildUserDto(user, student);
 
         return new AuthResponse(token, userDto);
@@ -127,6 +126,9 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
 
+        if (user.getStatus() == com.kasumio.user.UserStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is pending administrator approval.");
+        }
         if (user.getStatus() != com.kasumio.user.UserStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is not active. Contact support.");
         }
@@ -201,6 +203,36 @@ public class AuthService {
 
         user = userRepository.save(user);
         return buildUserDto(user, student);
+    }
+
+    /**
+     * Deactivates the authenticated non-admin user and scrubs primary PII fields
+     * while preserving pseudonymous audit trail references.
+     */
+    @Transactional
+    public void scrubAndDeactivateCurrentUser(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User profile not found"));
+        if (user.getRole() == Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator accounts cannot be self-deleted");
+        }
+        user.setEmail("deleted_" + user.getId() + "@anonymized.local");
+        user.setFullName("Deleted User");
+        user.setAvatarUrl(null);
+        user.setPasswordHash(passwordEncoder.encode(java.util.UUID.randomUUID().toString() + "!Deleted#99"));
+        user.setStatus(com.kasumio.user.UserStatus.DELETED);
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
+
+        if (user.getRole() == Role.STUDENT) {
+            studentRepository.findByUser(user).ifPresent(student -> {
+                student.setFullName("Deleted User");
+                student.setBio(null);
+                student.setUniversity(null);
+                student.setAvatarUrl(null);
+                studentRepository.save(student);
+            });
+        }
     }
 
     private UserDto buildUserDto(User user, Student student) {

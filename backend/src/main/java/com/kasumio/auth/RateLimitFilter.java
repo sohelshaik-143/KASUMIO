@@ -75,7 +75,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             if (requestCounter.incrementAndGet() % 256 == 0 || requestLog.size() > MAX_BUCKETS) {
                 evictStaleBuckets(now);
             }
-            String clientKey = resolveClientIp(request) + ":" + rule.bucketKey();
+            String clientKey = resolveRateLimitKey(request, rule);
 
             Deque<Long> timestamps = requestLog.computeIfAbsent(clientKey, k -> new ArrayDeque<>());
             synchronized (timestamps) {
@@ -99,30 +99,41 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private Rule resolveRule(String uri, String method) {
         if (uri.startsWith("/api/auth/register") && "POST".equalsIgnoreCase(method)) {
-            return new Rule("register", registerLimitPerHour, 3_600_000L);
+            return new Rule("register", registerLimitPerHour, 3_600_000L, true);
         }
         if (uri.startsWith("/api/auth/login") && "POST".equalsIgnoreCase(method)) {
-            return new Rule("login", loginLimitPerMin, 60_000L);
+            return new Rule("login", loginLimitPerMin, 60_000L, true);
         }
         if ((uri.startsWith("/api/admin/auth") || uri.startsWith("/api/admin/mfa") || uri.startsWith("/api/admin/reauth")) && "POST".equalsIgnoreCase(method)) {
-            return new Rule("admin-auth", adminAuthLimitPerMin, 60_000L);
+            return new Rule("admin-auth", adminAuthLimitPerMin, 60_000L, true);
         }
         if (uri.startsWith("/api/evidence") && ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method))) {
-            return new Rule("evidence-write", evidenceWriteLimitPerHour, 3_600_000L);
+            return new Rule("evidence-write", evidenceWriteLimitPerHour, 3_600_000L, false);
         }
         if (uri.contains("/run-code") || uri.endsWith("/submit")) {
-            return new Rule("assessment-exec", assessmentExecLimitPerMin, 60_000L);
+            return new Rule("assessment-exec", assessmentExecLimitPerMin, 60_000L, false);
         }
         if (uri.endsWith("/telemetry") && "POST".equalsIgnoreCase(method)) {
-            return new Rule("telemetry:" + uri, 1, telemetryIntervalSec * 1000L);
+            return new Rule("telemetry:" + uri, 1, telemetryIntervalSec * 1000L, false);
         }
         if (uri.startsWith("/api/discovery/candidates/discover") && "POST".equalsIgnoreCase(method)) {
-            return new Rule("discovery-write", 30, 60_000L);
+            return new Rule("discovery-write", 30, 60_000L, false);
         }
         if ("GET".equalsIgnoreCase(method) && uri.startsWith("/api/")) {
-            return new Rule("api-read", readLimitPerMin, 60_000L);
+            return new Rule("api-read", readLimitPerMin, 60_000L, false);
         }
         return null;
+    }
+
+    private String resolveRateLimitKey(HttpServletRequest request, Rule rule) {
+        if (!rule.ipOnly()) {
+            var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.isAuthenticated() && auth.getName() != null
+                    && !"anonymousUser".equals(auth.getName())) {
+                return "user:" + auth.getName() + ":" + rule.bucketKey();
+            }
+        }
+        return "ip:" + resolveClientIp(request) + ":" + rule.bucketKey();
     }
 
     private void evictStaleBuckets(long now) {
@@ -145,5 +156,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return (addr != null && !addr.isBlank()) ? addr : "unknown";
     }
 
-    private record Rule(String bucketKey, int limit, long windowMs) {}
+    private record Rule(String bucketKey, int limit, long windowMs, boolean ipOnly) {}
 }

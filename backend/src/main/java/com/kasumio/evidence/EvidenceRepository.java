@@ -11,8 +11,10 @@ import java.util.Optional;
 @Repository
 public interface EvidenceRepository extends JpaRepository<Evidence, Long> {
     List<Evidence> findByStudentOrderByCreatedAtDesc(Student student);
+    List<Evidence> findByStudentAndArchivedFalseOrderByCreatedAtDesc(Student student);
     List<Evidence> findByStudentIdOrderByCreatedAtDesc(Long studentId);
     Optional<Evidence> findByIdAndStudent(Long id, Student student);
+    Optional<Evidence> findByScreenshotKey(String screenshotKey);
     long countByStudent(Student student);
 
     @Query("SELECT COUNT(v) FROM Verification v WHERE v.evidence.student = :student")

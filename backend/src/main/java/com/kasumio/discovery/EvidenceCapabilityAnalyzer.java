@@ -3,10 +3,15 @@ package com.kasumio.discovery;
 import com.kasumio.evidence.Evidence;
 import com.kasumio.evidence.EvidenceRepository;
 import com.kasumio.evidence.EvidenceType;
+import com.kasumio.evidence.EvidenceVersion;
+import com.kasumio.evidence.EvidenceVersionRepository;
 import com.kasumio.evidence.VerificationRepository;
 import com.kasumio.opportunity.EvidenceLevel;
 import com.kasumio.skill.Skill;
 import com.kasumio.student.Student;
+import com.kasumio.verifier.VerificationDecision;
+import com.kasumio.verifier.VerificationDecisionRepository;
+import com.kasumio.verifier.VerifierDecisionType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,14 +31,20 @@ public class EvidenceCapabilityAnalyzer {
 
     private final EvidenceRepository evidenceRepository;
     private final VerificationRepository verificationRepository;
+    private final EvidenceVersionRepository evidenceVersionRepository;
+    private final VerificationDecisionRepository verificationDecisionRepository;
     private final TechnologyRelationshipService relationshipService;
 
     public EvidenceCapabilityAnalyzer(
             EvidenceRepository evidenceRepository,
             VerificationRepository verificationRepository,
+            EvidenceVersionRepository evidenceVersionRepository,
+            VerificationDecisionRepository verificationDecisionRepository,
             TechnologyRelationshipService relationshipService) {
         this.evidenceRepository = evidenceRepository;
         this.verificationRepository = verificationRepository;
+        this.evidenceVersionRepository = evidenceVersionRepository;
+        this.verificationDecisionRepository = verificationDecisionRepository;
         this.relationshipService = relationshipService;
     }
 
@@ -100,16 +111,27 @@ public class EvidenceCapabilityAnalyzer {
      */
     @Transactional(readOnly = true)
     public Map<Long, TechnologyCapability> analyzeStudentCapabilities(Student student) {
-        List<Evidence> evidenceList = evidenceRepository.findByStudentOrderByCreatedAtDesc(student);
-        Map<Long, List<Evidence>> evidenceBySkillId = evidenceList.stream()
-                .collect(Collectors.groupingBy(e -> e.getSkill().getId()));
+        List<Evidence> evidenceList = evidenceRepository.findByStudentAndArchivedFalseOrderByCreatedAtDesc(student);
+        Map<Long, Skill> skillById = new HashMap<>();
+        Map<Long, LinkedHashSet<Evidence>> evidenceBySkillId = new HashMap<>();
+
+        for (Evidence ev : evidenceList) {
+            if (ev.getSkill() != null) {
+                skillById.put(ev.getSkill().getId(), ev.getSkill());
+                evidenceBySkillId.computeIfAbsent(ev.getSkill().getId(), k -> new LinkedHashSet<>()).add(ev);
+            }
+            if (ev.getSkills() != null) {
+                for (Skill s : ev.getSkills()) {
+                    skillById.put(s.getId(), s);
+                    evidenceBySkillId.computeIfAbsent(s.getId(), k -> new LinkedHashSet<>()).add(ev);
+                }
+            }
+        }
 
         Map<Long, TechnologyCapability> capabilities = new HashMap<>();
-
-        for (Map.Entry<Long, List<Evidence>> entry : evidenceBySkillId.entrySet()) {
-            List<Evidence> list = entry.getValue();
-            Skill skill = list.get(0).getSkill();
-            TechnologyCapability cap = evaluateDirectEvidence(skill, list);
+        for (Map.Entry<Long, LinkedHashSet<Evidence>> entry : evidenceBySkillId.entrySet()) {
+            Skill skill = skillById.get(entry.getKey());
+            TechnologyCapability cap = evaluateDirectEvidence(skill, new ArrayList<>(entry.getValue()));
             capabilities.put(skill.getId(), cap);
         }
 
@@ -162,7 +184,7 @@ public class EvidenceCapabilityAnalyzer {
             return new TechnologyCapability(skill, EvidenceLevel.NO_EVIDENCE, 0.0, 0, false, false, "No evidence submitted");
         }
 
-        boolean verified = evList.stream().anyMatch(e -> verificationRepository.existsByEvidenceId(e.getId()));
+        boolean verified = evList.stream().anyMatch(this::isEvidenceVerified);
         Instant sixMonthsAgo = Instant.now().minus(180, ChronoUnit.DAYS);
         boolean recent = evList.stream().anyMatch(e -> e.getCreatedAt().isAfter(sixMonthsAgo));
         int count = evList.size();
@@ -193,5 +215,22 @@ public class EvidenceCapabilityAnalyzer {
         }
 
         return new TechnologyCapability(skill, level, confidence, count, verified, recent, explanation.toString());
+    }
+
+    private boolean isEvidenceVerified(Evidence evidence) {
+        if (verificationRepository.existsByEvidenceId(evidence.getId())) {
+            return true;
+        }
+        Optional<EvidenceVersion> currentVerOpt = evidenceVersionRepository.findByEvidenceIdAndCurrentTrue(evidence.getId());
+        Optional<VerificationDecision> decisionOpt = verificationDecisionRepository
+                .findTopByVerificationCaseEvidenceIdOrderByCreatedAtDesc(evidence.getId());
+        if (currentVerOpt.isEmpty() || decisionOpt.isEmpty()) {
+            return false;
+        }
+        VerificationDecision d = decisionOpt.get();
+        boolean sameVersion = d.getEvidenceVersion() != null
+                && d.getEvidenceVersion().getId().equals(currentVerOpt.get().getId());
+        boolean notExpired = d.getExpiresAt() == null || Instant.now().isBefore(d.getExpiresAt());
+        return sameVersion && d.getDecision() == VerifierDecisionType.VERIFIED && notExpired;
     }
 }

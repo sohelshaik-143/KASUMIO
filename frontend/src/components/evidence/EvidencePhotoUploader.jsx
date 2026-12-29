@@ -30,7 +30,7 @@ export const EvidencePhotoUploader = ({
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      onPhotoSelected(event.target.result, file.name);
+      onPhotoSelected(event.target.result, file.name, file);
     };
     reader.onerror = () => {
       onError('Could not read image file. Please try again.');

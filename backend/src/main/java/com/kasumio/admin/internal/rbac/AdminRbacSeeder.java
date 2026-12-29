@@ -130,10 +130,24 @@ public class AdminRbacSeeder implements CommandLineRunner {
         }
         AdminRole ownerRole = roleRepository.findByName("PLATFORM_OWNER").orElseThrow();
 
-        String envEmail = System.getenv("KASUMIO_BOOTSTRAP_OWNER_EMAIL");
-        String envPass = System.getenv("KASUMIO_BOOTSTRAP_OWNER_PASSWORD");
-        if (envEmail != null && !envEmail.isBlank() && envPass != null && envPass.length() >= 10) {
-            User owner = userAdminPort.findByEmail(envEmail.trim().toLowerCase())
+        String ownerEmail = environment.getProperty("kasumio.admin.owner-email", "").trim().toLowerCase();
+        if (!ownerEmail.isEmpty()) {
+            Optional<User> existingOwner = userAdminPort.findByEmail(ownerEmail)
+                    .filter(u -> u.getRole() == Role.ADMIN);
+            if (existingOwner.isPresent()) {
+                User owner = existingOwner.get();
+                userRoleRepository.save(new AdminUserRole(owner.getId(), ownerRole, owner.getId()));
+                log.info("Assigned PLATFORM_OWNER role to owner admin {}", owner.getEmail());
+                return;
+            }
+        }
+
+        String envEmail = environment.getProperty("ADMIN_BOOTSTRAP_EMAIL",
+                environment.getProperty("KASUMIO_BOOTSTRAP_OWNER_EMAIL", "")).trim();
+        String envPass = environment.getProperty("ADMIN_BOOTSTRAP_PASSWORD",
+                environment.getProperty("KASUMIO_BOOTSTRAP_OWNER_PASSWORD", ""));
+        if (!envEmail.isBlank() && envPass.length() >= 12) {
+            User owner = userAdminPort.findByEmail(envEmail.toLowerCase())
                     .orElseGet(() -> userAdminPort.createAdminUser(envEmail, envPass, "Platform Owner"));
             userRoleRepository.save(new AdminUserRole(owner.getId(), ownerRole, owner.getId()));
             log.info("Bootstrapped PLATFORM_OWNER from environment for {}", owner.getEmail());

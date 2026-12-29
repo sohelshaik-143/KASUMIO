@@ -1,11 +1,10 @@
-# ⚡ KASUMO
+# ⚡ KASUMIO
 
-> **Proof Over Pedigree:** A modern recruitment platform where students prove their real coding skills through verified code and tests, and recruiters hire with confidence.
+> **Don't just list your skills. Prove them.** A truth-first talent intelligence platform where students prove their real capabilities through versioned evidence, independent verification, and coding assessments.
 
-[![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%203.3-brightgreen.svg)]()
+[![Backend](https://img.shields.io/badge/Backend-Spring%20Boot%203.3.5-brightgreen.svg)]()
 [![Frontend](https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite-blue.svg)]()
-[![Database](https://img.shields.io/badge/Database-MySQL%20%2F%20H2-orange.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-9%2F9%20Passing-success.svg)]()
+[![Database](https://img.shields.io/badge/Database-MySQL%208.0%20%2F%20H2-orange.svg)]()
 
 🌐 **Live Demo:** [kasumio.vercel.app](https://kasumio.vercel.app)  
 📖 **API Docs:** `http://localhost:8080/swagger-ui.html`
@@ -192,7 +191,7 @@ The project is thoroughly tested with Playwright End-to-End tests:
 
 - **Architecture Decision:** Modular monolith with enforced `com.kasumio.admin` boundaries ([docs/architecture.md](docs/architecture.md)) and ArchUnit verification (`ArchitectureBoundaryTest`).
 - **Admin API & Permission Matrix:** Fine-grained RBAC (`PLATFORM_OWNER`, `OPERATIONS_ADMIN`, `TRUST_SAFETY_ADMIN`, `SUPPORT_ADMIN`, `AUDITOR`), TOTP MFA + recovery codes, append-only audit log, transactional outbox (`outbox_jobs`), and deployment checklist ([docs/ADMIN_API_AND_PERMISSIONS.md](docs/ADMIN_API_AND_PERMISSIONS.md)).
-- **Flyway Migrations:** `V1`–`V21` (with H2 `schema-test.sql` parity).
+- **Flyway Migrations:** `V1`–`V26` (with H2 `schema-test.sql` parity).
 
 ---
 

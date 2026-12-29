@@ -3,6 +3,7 @@ import { Modal } from '../common/Modal';
 import { Field } from '../common/Field';
 import { Alert } from '../common/Alert';
 import { EvidencePhotoUploader } from './EvidencePhotoUploader';
+import { evidenceApi } from '../../api/evidenceApi';
 
 /**
  * EvidenceFormModal - Create or Update Evidence with Mandatory Screenshot Proof
@@ -26,6 +27,10 @@ export const EvidenceFormModal = ({
   });
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [photoFileName, setPhotoFileName] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+  const [screenshotKey, setScreenshotKey] = useState('');
+  const [additionalSkillIds, setAdditionalSkillIds] = useState([]);
+  const [skillQuery, setSkillQuery] = useState('');
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -41,9 +46,17 @@ export const EvidenceFormModal = ({
         evidenceType: initialData.evidenceType || 'PROJECT',
       });
       // Retrieve stored photo if available
-      const savedPhoto = localStorage.getItem(`evidence_photo_${initialData.id}`) || initialData.photoUrl || '';
+      const existingUrl = initialData.screenshotUrl || '';
+      const existingKey = existingUrl ? existingUrl.split('/').pop() : '';
+      const savedPhoto = existingUrl || localStorage.getItem(`evidence_photo_${initialData.id}`) || initialData.photoUrl || '';
       setPhotoDataUrl(savedPhoto);
       setPhotoFileName(savedPhoto ? 'Existing Evidence Photo' : '');
+      setPhotoFile(null);
+      setScreenshotKey(existingKey);
+      const extraIds = Array.isArray(initialData.skills)
+        ? initialData.skills.map((s) => s.id).filter((sid) => sid !== initialData.skillId)
+        : [];
+      setAdditionalSkillIds(extraIds);
     } else if (templateData) {
       let fields = {};
       try {
@@ -63,6 +76,9 @@ export const EvidenceFormModal = ({
       });
       setPhotoDataUrl('');
       setPhotoFileName('');
+      setPhotoFile(null);
+      setScreenshotKey('');
+      setAdditionalSkillIds([]);
     } else {
       const defaultSkillId = preselectedSkillId || (skills.length > 0 ? skills[0].id : '');
       setFormData({
@@ -74,6 +90,9 @@ export const EvidenceFormModal = ({
       });
       setPhotoDataUrl('');
       setPhotoFileName('');
+      setPhotoFile(null);
+      setScreenshotKey('');
+      setAdditionalSkillIds([]);
     }
     setError(null);
   }, [initialData, templateData, skills, preselectedSkillId, targetSkillName, isOpen]);
@@ -116,17 +135,24 @@ export const EvidenceFormModal = ({
 
     try {
       setSubmitting(true);
+      let resolvedScreenshotKey = screenshotKey;
+      if (photoFile) {
+        const uploadRes = await evidenceApi.uploadScreenshot(photoFile);
+        resolvedScreenshotKey = uploadRes.screenshotKey;
+      }
+      const primaryId = Number(formData.skillId);
+      const mergedSkillIds = Array.from(new Set([primaryId, ...additionalSkillIds.map(Number)]));
       const res = await onSubmit({
         ...formData,
         evidenceUrl: formattedUrl,
-        skillId: Number(formData.skillId),
-        photoUrl: photoDataUrl,
+        skillId: primaryId,
+        skillIds: mergedSkillIds,
+        screenshotKey: resolvedScreenshotKey || undefined,
       });
 
-      // Persist photo in local client storage associated with the created/updated evidence ID
       const targetId = res?.id || initialData?.id;
-      if (targetId && photoDataUrl) {
-        localStorage.setItem(`evidence_photo_${targetId}`, photoDataUrl);
+      if (targetId && resolvedScreenshotKey) {
+        localStorage.removeItem(`evidence_photo_${targetId}`);
       }
       onClose();
     } catch (err) {
@@ -155,24 +181,85 @@ export const EvidenceFormModal = ({
 
         {/* Skill Selector */}
         <Field label="Associated Skill" required>
-          {({ id, describedBy, isInvalid }) => (
-            <select
-              id={id}
-              aria-describedby={describedBy}
-              aria-invalid={isInvalid}
-              value={formData.skillId}
-              onChange={(e) => setFormData({ ...formData, skillId: e.target.value })}
-              required
-              className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition"
-            >
-              <option value="" disabled>Select a skill from taxonomy</option>
-              {skills.map((skill) => (
-                <option key={skill.id} value={skill.id}>
-                  {skill.name} ({skill.category})
-                </option>
-              ))}
-            </select>
-          )}
+          {({ id, describedBy, isInvalid }) => {
+            const q = skillQuery.trim().toLowerCase();
+            const filteredSkills = q
+              ? skills
+                  .filter((s) =>
+                    s.name.toLowerCase().includes(q) ||
+                    (s.category || '').toLowerCase().includes(q)
+                  )
+                  .sort((a, b) => {
+                    const aExact = a.name.toLowerCase() === q ? 0 : a.name.toLowerCase().startsWith(q) ? 1 : 2;
+                    const bExact = b.name.toLowerCase() === q ? 0 : b.name.toLowerCase().startsWith(q) ? 1 : 2;
+                    return aExact - bExact || a.name.localeCompare(b.name);
+                  })
+              : skills;
+            return (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={skillQuery}
+                  onChange={(e) => setSkillQuery(e.target.value)}
+                  placeholder="Search skill (e.g. Java, React, Python)..."
+                  aria-label="Filter associated skills"
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition"
+                />
+                <select
+                  id={id}
+                  aria-describedby={describedBy}
+                  aria-invalid={isInvalid}
+                  value={formData.skillId}
+                  onChange={(e) => setFormData({ ...formData, skillId: e.target.value })}
+                  required
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-600 focus:border-blue-600 transition"
+                >
+                  <option value="" disabled>
+                    {filteredSkills.length === 0 ? 'No matching skills found' : 'Select a skill from taxonomy'}
+                  </option>
+                  {filteredSkills.map((skill) => (
+                    <option key={skill.id} value={skill.id}>
+                      {skill.name} ({skill.category})
+                    </option>
+                  ))}
+                </select>
+                {skills.length > 1 && (
+                  <div className="pt-1">
+                    <span className="block text-[11px] font-medium text-slate-500 mb-1">
+                      Additional Skills Demonstrated (optional)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 border border-slate-200 rounded-xl bg-slate-50">
+                      {filteredSkills
+                        .filter((s) => String(s.id) !== String(formData.skillId))
+                        .slice(0, 20)
+                        .map((skill) => {
+                          const selected = additionalSkillIds.includes(skill.id);
+                          return (
+                            <button
+                              key={skill.id}
+                              type="button"
+                              onClick={() =>
+                                setAdditionalSkillIds((prev) =>
+                                  selected ? prev.filter((x) => x !== skill.id) : [...prev, skill.id]
+                                )
+                              }
+                              className={`text-[11px] px-2 py-0.5 rounded-md border transition ${
+                                selected
+                                  ? 'bg-blue-600 text-white border-blue-600 font-semibold'
+                                  : 'bg-white text-slate-700 border-slate-300 hover:border-blue-400'
+                              }`}
+                            >
+                              {selected ? '✓ ' : '+ '}
+                              {skill.name}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          }}
         </Field>
 
         {/* Evidence Type */}
@@ -234,14 +321,17 @@ export const EvidenceFormModal = ({
         <EvidencePhotoUploader
           photoDataUrl={photoDataUrl}
           photoFileName={photoFileName}
-          onPhotoSelected={(dataUrl, name) => {
+          onPhotoSelected={(dataUrl, name, file) => {
             setPhotoDataUrl(dataUrl);
             setPhotoFileName(name);
+            setPhotoFile(file || null);
             setError(null);
           }}
           onPhotoRemoved={() => {
             setPhotoDataUrl('');
             setPhotoFileName('');
+            setPhotoFile(null);
+            setScreenshotKey('');
           }}
           onError={(err) => setError(err)}
         />

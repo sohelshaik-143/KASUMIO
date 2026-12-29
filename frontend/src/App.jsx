@@ -40,6 +40,8 @@ const AssessmentsListPage = React.lazy(() => import('./pages/student/Assessments
 const AssessmentTakingPage = React.lazy(() => import('./pages/student/AssessmentTakingPage').then(m => ({ default: m.AssessmentTakingPage })));
 const AssessmentResultPage = React.lazy(() => import('./pages/student/AssessmentResultPage').then(m => ({ default: m.AssessmentResultPage })));
 const LeaderboardPage = React.lazy(() => import('./pages/common/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })));
+const VerifierQueuePage = React.lazy(() => import('./pages/verifier/VerifierQueuePage').then(m => ({ default: m.VerifierQueuePage })));
+const VerifierCaseDetailPage = React.lazy(() => import('./pages/verifier/VerifierCaseDetailPage').then(m => ({ default: m.VerifierCaseDetailPage })));
 
 // Lazy-loaded Admin Portal
 const AdminLoginPage = React.lazy(() => import('./admin/pages/AdminLoginPage'));
@@ -123,6 +125,12 @@ export function App() {
                 <Route path="/student/assessments" element={<AssessmentsListPage />} />
                 <Route path="/student/assessments/:assessmentId/attempts/:attemptId" element={<AssessmentTakingPage />} />
                 <Route path="/student/assessments/attempts/:attemptId/result" element={<AssessmentResultPage />} />
+              </Route>
+
+              {/* Verifier Protected Routes */}
+              <Route element={<ProtectedRoute allowedRoles={['VERIFIER']} />}>
+                <Route path="/verifier" element={<VerifierQueuePage />} />
+                <Route path="/verifier/cases/:caseId" element={<VerifierCaseDetailPage />} />
               </Route>
 
               {/* Recruiter / Admin Protected Routes */}

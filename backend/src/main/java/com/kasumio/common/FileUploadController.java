@@ -150,7 +150,10 @@ public class FileUploadController {
         if (oldUrl != null && oldUrl.startsWith("/uploads/avatars/")) {
             String filename = oldUrl.substring("/uploads/avatars/".length());
             try {
-                Files.deleteIfExists(UPLOAD_DIR.resolve(filename));
+                Path candidate = UPLOAD_DIR.resolve(filename).normalize();
+                if (candidate.startsWith(UPLOAD_DIR)) {
+                    Files.deleteIfExists(candidate);
+                }
             } catch (Exception ignored) {}
         }
 

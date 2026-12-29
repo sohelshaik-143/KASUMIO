@@ -29,7 +29,7 @@ export const KasumoSidebar = ({
   mobileOpen = false,
   setMobileOpen
 }) => {
-  const { user, logout, isStudent, isRecruiter, isAdmin } = useAuth();
+  const { user, logout, isStudent, isRecruiter, isVerifier, isAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -73,15 +73,27 @@ export const KasumoSidebar = ({
     { name: 'Help & Support', path: '/recruiter/help', icon: HelpCircle },
   ];
 
+  const verifierNavItems = [
+    { name: 'Verification Queue', path: '/verifier', icon: ShieldCheck },
+    { name: 'Settings', path: '/settings', icon: Settings },
+  ];
+
   const roleUpper = (user?.role || '').toUpperCase();
   const isRecruiterRole = isRecruiter || roleUpper === 'RECRUITER' || roleUpper === 'ROLE_RECRUITER';
+  const isVerifierRole = isVerifier || roleUpper === 'VERIFIER' || roleUpper === 'ROLE_VERIFIER';
   const isAdminRole = isAdmin || roleUpper === 'ADMIN' || roleUpper === 'ROLE_ADMIN';
   const isStudentRole = isStudent || roleUpper === 'STUDENT' || roleUpper === 'ROLE_STUDENT';
 
-  const navItems = (isRecruiterRole || isAdminRole) ? recruiterNavItems : studentNavItems;
+  const navItems = isVerifierRole
+    ? verifierNavItems
+    : (isRecruiterRole || isAdminRole)
+    ? recruiterNavItems
+    : studentNavItems;
 
-  const displayName = user?.fullName || (isStudentRole ? 'Student' : 'Recruiter');
-  const displayRole = isStudentRole
+  const displayName = user?.fullName || (isVerifierRole ? 'Verifier' : isStudentRole ? 'Student' : 'Recruiter');
+  const displayRole = isVerifierRole
+    ? 'Independent Verifier'
+    : isStudentRole
     ? (user?.department ? `${user.department} • Student` : 'Student')
     : user?.organizationName
     ? `${user.organizationName} • Recruiter`

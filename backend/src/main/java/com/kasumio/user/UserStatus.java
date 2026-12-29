@@ -3,5 +3,6 @@ package com.kasumio.user;
 public enum UserStatus {
     ACTIVE,
     PENDING,
-    SUSPENDED
+    SUSPENDED,
+    DELETED
 }

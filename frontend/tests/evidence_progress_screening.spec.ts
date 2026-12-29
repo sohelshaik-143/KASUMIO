@@ -117,13 +117,9 @@ test.describe('Evidence Footprint, Progress Tracking & Proctored Screening', () 
     await expect(takeTestBtn).toBeVisible();
     await takeTestBtn.click();
 
-    // Verify Pre-Assessment modal opens
+    // Verify Pre-Assessment modal opens with optional device capture wording
     await expect(page.locator('text=Proctored Assessment Setup & Transparency')).toBeVisible();
-    await expect(page.locator('text=Interview Proctoring Permissions (Mandatory)')).toBeVisible();
-
-    // Attempt to start without granting permissions or acknowledging
-    await page.click('button:has-text("Begin Technical Assessment")');
-    await expect(page.locator('text=Mandatory webcam and screen-recording permissions must be granted')).toBeVisible();
+    await expect(page.locator('text=Assessment Integrity Telemetry (Device Capture Optional)')).toBeVisible();
 
     // Use simulated test devices bypass (for headless runner)
     await page.click('button:has-text("Use Simulated Test Devices")');

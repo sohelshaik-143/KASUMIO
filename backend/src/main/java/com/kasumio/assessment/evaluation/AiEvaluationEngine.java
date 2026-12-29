@@ -105,7 +105,7 @@ public class AiEvaluationEngine {
                 weaknesses,
                 explanation,
                 recommendedConcepts,
-                0.95,
+                0.0, // Never fabricate confidence percentages for rule-based heuristics
                 humanReviewNeeded
         );
     }

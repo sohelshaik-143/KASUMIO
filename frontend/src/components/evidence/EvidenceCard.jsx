@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   CheckCircle2, 
   ExternalLink, 
@@ -7,15 +7,18 @@ import {
   Calendar, 
   Layers, 
   Clock,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ShieldCheck
 } from 'lucide-react';
 import { EvidenceLadderBadge } from '../common/EvidenceLadderBadge';
+import api from '../../api/client';
 
 export const EvidenceCard = ({ 
   evidence, 
   onEdit, 
   onDelete, 
   onVerify, 
+  onViewTrustReport,
   canVerify = false,
   showOwner = false 
 }) => {
@@ -26,7 +29,23 @@ export const EvidenceCard = ({
   });
 
   const level = evidence.verified ? 'VERIFIED' : 'EVIDENCED';
-  const photo = localStorage.getItem(`evidence_photo_${evidence.id}`) || evidence.photoUrl;
+  const [photo, setPhoto] = useState(() => localStorage.getItem(`evidence_photo_${evidence.id}`) || evidence.photoUrl || null);
+
+  useEffect(() => {
+    let objectUrl = null;
+    if (evidence.screenshotUrl) {
+      const relativeUrl = evidence.screenshotUrl.replace(/^\/api/, '');
+      api.get(relativeUrl, { responseType: 'blob' })
+        .then((res) => {
+          objectUrl = URL.createObjectURL(res.data);
+          setPhoto(objectUrl);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [evidence.screenshotUrl]);
 
   return (
     <div className="kasumo-card p-5 sm:p-6 transition flex flex-col justify-between group">
@@ -34,10 +53,18 @@ export const EvidenceCard = ({
         {/* Header: Skill & Ladder Tier */}
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-paper-subtle text-ink border border-paper-border flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-verified" aria-hidden="true" />
-              {evidence.skillName}
-            </span>
+            {(evidence.skills && evidence.skills.length > 0
+              ? evidence.skills
+              : [{ id: evidence.skillId, name: evidence.skillName }]
+            ).map((s) => (
+              <span
+                key={s.id || s.name}
+                className="text-xs font-semibold px-2.5 py-1 rounded-md bg-paper-subtle text-ink border border-paper-border flex items-center gap-1.5"
+              >
+                <Layers className="w-3.5 h-3.5 text-verified" aria-hidden="true" />
+                {s.name}
+              </span>
+            ))}
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md border border-paper-border bg-white text-ink-muted uppercase">
               {evidence.evidenceType}
             </span>
@@ -135,8 +162,19 @@ export const EvidenceCard = ({
           </a>
         </div>
 
-        {/* Edit / Delete / Verify buttons */}
+        {/* Edit / Delete / Trust Report / Verify buttons */}
         <div className="flex items-center gap-1">
+          {onViewTrustReport && (
+            <button
+              type="button"
+              onClick={() => onViewTrustReport(evidence.id)}
+              aria-label={`View Trust Report for ${evidence.title}`}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-ink hover:bg-paper-subtle rounded-md border border-paper-border transition"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-verified" aria-hidden="true" />
+              <span>Trust</span>
+            </button>
+          )}
           {onEdit && (
             <button
               type="button"

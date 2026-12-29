@@ -56,6 +56,9 @@ public class VerificationRequestIntegrationTest {
     @Autowired
     private com.kasumio.organization.OrganizationRepository organizationRepository;
 
+    @Autowired
+    private com.kasumio.user.UserRepository userRepository;
+
     private String registerAndGetToken(String email, Role role, String name, String orgName) throws Exception {
         RegisterRequest req = new RegisterRequest(email, "password123", role, name, null, orgName);
         String res = mockMvc.perform(post("/api/auth/register")
@@ -65,6 +68,21 @@ public class VerificationRequestIntegrationTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
+        if (role == Role.RECRUITER) {
+            userRepository.findByEmail(email.toLowerCase()).ifPresent(u -> {
+                u.setStatus(com.kasumio.user.UserStatus.ACTIVE);
+                userRepository.save(u);
+            });
+            com.kasumio.auth.dto.LoginRequest loginReq = new com.kasumio.auth.dto.LoginRequest(email, "password123");
+            String loginRes = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(loginReq)))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            return objectMapper.readTree(loginRes).get("token").asText();
+        }
         return objectMapper.readTree(res).get("token").asText();
     }
 

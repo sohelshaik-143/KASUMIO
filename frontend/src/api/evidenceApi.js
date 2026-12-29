@@ -11,6 +11,15 @@ export const evidenceApi = {
     return res.data;
   },
 
+  uploadScreenshot: async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post('/evidence/screenshot', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data;
+  },
+
   updateEvidence: async (id, evidenceData) => {
     const res = await api.put(`/evidence/${id}`, evidenceData);
     return res.data;
@@ -63,6 +72,21 @@ export const evidenceApi = {
 
   getStudentVerificationStatus: async () => {
     const res = await api.get('/student/evidence/verification-status');
+    return res.data;
+  },
+
+  getTrustReport: async (id) => {
+    const res = await api.get(`/evidence/${id}/trust-report`);
+    return res.data;
+  },
+
+  requestIndependentReview: async (id, reason) => {
+    const res = await api.post(`/evidence/${id}/request-review`, { reason });
+    return res.data;
+  },
+
+  openDispute: async (id, reason) => {
+    const res = await api.post(`/evidence/${id}/disputes`, { reason });
     return res.data;
   },
 };

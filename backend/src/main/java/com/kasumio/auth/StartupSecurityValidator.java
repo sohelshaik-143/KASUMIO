@@ -85,9 +85,7 @@ public class StartupSecurityValidator implements ApplicationRunner {
         if (bootstrapPassword.length() < 12) {
             throw new IllegalStateException("Admin bootstrap aborted: ADMIN_BOOTSTRAP_PASSWORD must be at least 12 characters.");
         }
-        List<User> existingAdmins = userRepository.findAll().stream()
-                .filter(u -> u.getRole() == Role.ADMIN)
-                .toList();
+        List<User> existingAdmins = userRepository.findByRole(Role.ADMIN);
         if (!existingAdmins.isEmpty()) {
             return;
         }
@@ -101,9 +99,7 @@ public class StartupSecurityValidator implements ApplicationRunner {
     }
 
     private void validateSingleOwnerAdmin() {
-        List<User> admins = userRepository.findAll().stream()
-                .filter(u -> u.getRole() == Role.ADMIN)
-                .toList();
+        List<User> admins = userRepository.findByRole(Role.ADMIN);
         if (admins.size() > 1) {
             throw new IllegalStateException("Security invariant violated: at most one ADMIN account may exist, found " + admins.size());
         }

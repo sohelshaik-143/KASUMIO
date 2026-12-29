@@ -85,8 +85,19 @@ CREATE TABLE IF NOT EXISTS evidence (
     evidence_url VARCHAR(1024) NOT NULL,
     evidence_type VARCHAR(50) NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    archived BOOLEAN NOT NULL DEFAULT FALSE,
+    archived_at TIMESTAMP NULL,
+    screenshot_key VARCHAR(255) NULL,
     CONSTRAINT fk_evidence_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
     CONSTRAINT fk_evidence_skill FOREIGN KEY (skill_id) REFERENCES skills(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE IF NOT EXISTS evidence_skills (
+    evidence_id BIGINT NOT NULL,
+    skill_id BIGINT NOT NULL,
+    PRIMARY KEY (evidence_id, skill_id),
+    CONSTRAINT fk_es_evidence FOREIGN KEY (evidence_id) REFERENCES evidence(id) ON DELETE CASCADE,
+    CONSTRAINT fk_es_skill FOREIGN KEY (skill_id) REFERENCES skills(id) ON DELETE RESTRICT
 );
 
 CREATE TABLE IF NOT EXISTS evidence_templates (
@@ -585,4 +596,95 @@ CREATE TABLE IF NOT EXISTS platform_settings (
     is_sensitive BOOLEAN NOT NULL DEFAULT FALSE,
     updated_by VARCHAR(255) NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- Trust Engine Phase 1 tables (mirrors V23__trust_engine_phase1.sql)
+CREATE TABLE IF NOT EXISTS evidence_versions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    evidence_id BIGINT NOT NULL,
+    version_number INT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    evidence_url VARCHAR(1024) NOT NULL,
+    evidence_type VARCHAR(50) NOT NULL,
+    source_type VARCHAR(50) NOT NULL DEFAULT 'OTHER',
+    commit_sha VARCHAR(64),
+    sha256_hash VARCHAR(64) NOT NULL,
+    contribution_declaration TEXT,
+    screenshot_key VARCHAR(255),
+    is_current BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS evidence_audit_events (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    subject_ref VARCHAR(64) NOT NULL,
+    evidence_id BIGINT,
+    actor_ref VARCHAR(64) NOT NULL,
+    actor_role VARCHAR(32) NOT NULL,
+    event_type VARCHAR(64) NOT NULL,
+    previous_status VARCHAR(64),
+    new_status VARCHAR(64),
+    reason TEXT,
+    payload_json TEXT,
+    prev_event_hash VARCHAR(64) NOT NULL,
+    event_hash VARCHAR(64) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS verifier_profiles (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE,
+    domain_specializations VARCHAR(512) NOT NULL,
+    qualification_summary TEXT,
+    coi_organizations VARCHAR(512),
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    max_concurrent_cases INT NOT NULL DEFAULT 10,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS verification_cases (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    evidence_id BIGINT NOT NULL,
+    evidence_version_id BIGINT NOT NULL,
+    student_id BIGINT NOT NULL,
+    assigned_verifier_id BIGINT,
+    domain_tag VARCHAR(100) NOT NULL,
+    review_tier VARCHAR(32) NOT NULL DEFAULT 'INITIAL',
+    status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
+    trigger_reason VARCHAR(255) NOT NULL,
+    coi_attested BOOLEAN NOT NULL DEFAULT FALSE,
+    version BIGINT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS verification_decisions (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    case_id BIGINT NOT NULL,
+    evidence_version_id BIGINT NULL,
+    verifier_id BIGINT NOT NULL,
+    decision VARCHAR(32) NOT NULL,
+    scope TEXT NOT NULL,
+    limitations TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    verification_level VARCHAR(32) NOT NULL DEFAULT 'L3_INDEPENDENTLY_REVIEWED',
+    expires_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS evidence_disputes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    case_id BIGINT NOT NULL,
+    evidence_id BIGINT NOT NULL,
+    student_id BIGINT NOT NULL,
+    original_verifier_id BIGINT,
+    second_case_id BIGINT,
+    reason TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
+    resolution_note TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP NULL
 );

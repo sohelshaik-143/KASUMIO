@@ -2,6 +2,7 @@ package com.kasumio.evidence.dto;
 
 import com.kasumio.evidence.EvidenceType;
 import java.time.Instant;
+import java.util.List;
 
 public class EvidenceResponse {
     private Long id;
@@ -17,6 +18,11 @@ public class EvidenceResponse {
     private Instant createdAt;
     private boolean verified;
     private VerificationResponse verification;
+    private String screenshotUrl;
+    private List<SkillTag> skills;
+    private String verificationStatus;
+
+    public record SkillTag(Long id, String name, String category) {}
 
     public EvidenceResponse() {}
 
@@ -140,5 +146,29 @@ public class EvidenceResponse {
 
     public void setVerification(VerificationResponse verification) {
         this.verification = verification;
+    }
+
+    public String getScreenshotUrl() {
+        return screenshotUrl;
+    }
+
+    public void setScreenshotUrl(String screenshotUrl) {
+        this.screenshotUrl = screenshotUrl;
+    }
+
+    public List<SkillTag> getSkills() {
+        return skills;
+    }
+
+    public void setSkills(List<SkillTag> skills) {
+        this.skills = skills;
+    }
+
+    public String getVerificationStatus() {
+        return verificationStatus;
+    }
+
+    public void setVerificationStatus(String verificationStatus) {
+        this.verificationStatus = verificationStatus;
     }
 }

@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { EvidenceCard } from '../components/evidence/EvidenceCard';
 import { TemplatePickerModal } from '../components/evidence/TemplatePickerModal';
 import { EvidenceFormModal } from '../components/evidence/EvidenceFormModal';
+import { TrustReportModal } from '../components/evidence/TrustReportModal';
 import { ShieldCheck, Plus, FileCode2, Filter } from 'lucide-react';
 
 export const EvidencePage = () => {
@@ -29,6 +30,7 @@ export const EvidencePage = () => {
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [evidenceToDelete, setEvidenceToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [trustReportEvidenceId, setTrustReportEvidenceId] = useState(null);
 
   const loadData = async () => {
     if (!user) return;
@@ -257,6 +259,7 @@ export const EvidencePage = () => {
               evidence={ev}
               onEdit={handleOpenEdit}
               onDelete={handleDelete}
+              onViewTrustReport={(id) => setTrustReportEvidenceId(id)}
             />
           ))}
         </div>
@@ -294,6 +297,13 @@ export const EvidencePage = () => {
         isDanger={true}
         isLoading={deleting}
         onConfirm={handleConfirmDelete}
+      />
+
+      <TrustReportModal
+        isOpen={Boolean(trustReportEvidenceId)}
+        onClose={() => setTrustReportEvidenceId(null)}
+        evidenceId={trustReportEvidenceId}
+        isStudent={true}
       />
     </div>
   );

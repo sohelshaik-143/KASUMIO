@@ -75,6 +75,21 @@ public class VerificationSecurityTest {
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
+        if (role == Role.RECRUITER) {
+            userRepository.findByEmail(email.toLowerCase()).ifPresent(u -> {
+                u.setStatus(com.kasumio.user.UserStatus.ACTIVE);
+                userRepository.save(u);
+            });
+            com.kasumio.auth.dto.LoginRequest loginReq = new com.kasumio.auth.dto.LoginRequest(email, "password123");
+            String loginRes = mockMvc.perform(post("/api/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(loginReq)))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            return objectMapper.readTree(loginRes).get("token").asText();
+        }
         return objectMapper.readTree(res).get("token").asText();
     }
 
@@ -150,13 +165,20 @@ public class VerificationSecurityTest {
         VerificationRequest vr = new VerificationRequest(opp, evidence, techRecruiter, student);
         verificationRequestRepository.save(vr);
 
-        // 6. Cross-Org Verify Abuse: RivalCorp recruiter attempts to verify evidence requested by TechCorp -> 403 Forbidden
+        // 6. Cross-Org Verify & Read Abuse: RivalCorp recruiter attempts to read or verify evidence requested by TechCorp -> 403 Forbidden
         String rivalRecruiterToken = registerAndGetToken("recruiter@rivalcorp.com", Role.RECRUITER, "Rival Lead", rivalCorp.getId());
+        mockMvc.perform(get("/api/evidence/" + evidenceId)
+                        .header("Authorization", "Bearer " + rivalRecruiterToken))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/evidence/" + evidenceId + "/verify")
                         .header("Authorization", "Bearer " + rivalRecruiterToken))
                 .andExpect(status().isForbidden());
 
-        // 7. Authorized: Recruiter belonging to TechCorp (the requesting org) verifies evidence -> 200 OK
+        // 7. Authorized: Recruiter belonging to TechCorp (the requesting org) can read and verify evidence -> 200 OK
+        mockMvc.perform(get("/api/evidence/" + evidenceId)
+                        .header("Authorization", "Bearer " + orgRecruiterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(evidenceId));
         mockMvc.perform(post("/api/evidence/" + evidenceId + "/verify")
                         .header("Authorization", "Bearer " + orgRecruiterToken))
                 .andExpect(status().isOk())

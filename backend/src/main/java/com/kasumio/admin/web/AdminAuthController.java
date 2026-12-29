@@ -180,7 +180,7 @@ public class AdminAuthController {
 
     @PostMapping("/face/challenge")
     public ResponseEntity<Map<String, Object>> faceChallenge(HttpServletRequest request) {
-        User owner = requirePreAuthOrFullSession(request, List.of("PASSWORD", "WEBAUTHN"));
+        User owner = requirePreAuthWithAnySecondFactor(request);
         return ResponseEntity.ok(faceService.issueChallenge(owner.getId()));
     }
 
@@ -189,9 +189,12 @@ public class AdminAuthController {
             HttpServletRequest request,
             HttpServletResponse response,
             @Valid @RequestBody FaceVerifyRequest req) {
-        User owner = requirePreAuthOrFullSession(request, List.of("PASSWORD", "WEBAUTHN"));
+        User owner = requirePreAuthWithAnySecondFactor(request);
         faceService.verifyLiveChallenge(owner.getId(), owner.getEmail(), req.nonce(), req.framesBase64());
-        List<String> amr = List.of("PASSWORD", "WEBAUTHN", "FACE");
+        @SuppressWarnings("unchecked")
+        List<String> priorAmr = (List<String>) request.getAttribute(JwtAuthenticationFilter.ATTR_ADMIN_AMR);
+        String secondFactor = (priorAmr != null && priorAmr.contains("RECOVERY")) ? "RECOVERY" : "WEBAUTHN";
+        List<String> amr = List.of("PASSWORD", secondFactor, "FACE");
         var issued = sessionService.issueSession(owner, amr);
         response.addHeader(HttpHeaders.SET_COOKIE, issued.cookie().toString());
         return ResponseEntity.ok(Map.of(
@@ -231,6 +234,16 @@ public class AdminAuthController {
                 "role", "ADMIN",
                 "email", owner.getEmail()
         ));
+    }
+
+    private User requirePreAuthWithAnySecondFactor(HttpServletRequest request) {
+        User owner = requirePreAuthOrFullSession(request, List.of("PASSWORD"));
+        @SuppressWarnings("unchecked")
+        List<String> amr = (List<String>) request.getAttribute(JwtAuthenticationFilter.ATTR_ADMIN_AMR);
+        if (amr == null || (!amr.contains("WEBAUTHN") && !amr.contains("RECOVERY"))) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Required prior second authentication factor missing");
+        }
+        return owner;
     }
 
     private User requirePreAuthOrFullSession(HttpServletRequest request, List<String> requiredAmr) {

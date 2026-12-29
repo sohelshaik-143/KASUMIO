@@ -10,6 +10,8 @@ import com.kasumio.user.Role;
 import com.kasumio.user.User;
 import com.kasumio.user.UserRepository;
 import com.kasumio.user.UserStatus;
+import com.kasumio.verifier.VerifierProfile;
+import com.kasumio.verifier.VerifierProfileRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,15 +29,18 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
     private final StudentRepository studentRepository;
     private final OrganizationRepository organizationRepository;
     private final PasswordEncoder passwordEncoder;
+    private final VerifierProfileRepository verifierProfileRepository;
 
     public LocalDemoDataSeeder(UserRepository userRepository,
                                StudentRepository studentRepository,
                                OrganizationRepository organizationRepository,
-                               PasswordEncoder passwordEncoder) {
+                               PasswordEncoder passwordEncoder,
+                               VerifierProfileRepository verifierProfileRepository) {
         this.userRepository = userRepository;
         this.studentRepository = studentRepository;
         this.organizationRepository = organizationRepository;
         this.passwordEncoder = passwordEncoder;
+        this.verifierProfileRepository = verifierProfileRepository;
     }
 
     @Override
@@ -114,6 +119,21 @@ public class LocalDemoDataSeeder implements CommandLineRunner {
                 student.setFullName("Student");
                 studentRepository.save(student);
             }
+        }
+
+        // 4. Clean independent verifier account for local Trust Engine testing
+        User verifierUser = userRepository.findByEmail("verifier@kasumio.com").orElseGet(() -> {
+            User v = new User();
+            v.setEmail("verifier@kasumio.com");
+            v.setFullName("Independent Verifier");
+            v.setPasswordHash(passwordEncoder.encode("password123"));
+            v.setRole(Role.VERIFIER);
+            v.setStatus(UserStatus.ACTIVE);
+            return userRepository.save(v);
+        });
+        if (verifierProfileRepository.findByUserId(verifierUser.getId()).isEmpty()) {
+            verifierProfileRepository.save(new VerifierProfile(
+                    verifierUser, "ALL", "Senior Technical Verifier (Local Demo)", null));
         }
     }
 }

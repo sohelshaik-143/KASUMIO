@@ -44,4 +44,12 @@ public class AuthController {
         UserDto userDto = authService.getCurrentUserDto(email);
         return ResponseEntity.ok(userDto);
     }
+
+    @DeleteMapping("/me")
+    @Operation(summary = "Deactivate current user account and scrub primary PII")
+    public ResponseEntity<Void> deleteCurrentUser() {
+        String email = SecurityUtils.getCurrentUserEmail();
+        authService.scrubAndDeactivateCurrentUser(email);
+        return ResponseEntity.noContent().build();
+    }
 }

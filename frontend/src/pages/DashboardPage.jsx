@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { studentApi } from '../api/studentApi';
 import { evidenceApi } from '../api/evidenceApi';
@@ -20,7 +21,11 @@ import { RecruiterDashboardView } from '../components/dashboard/RecruiterDashboa
  * Orchestrates real-data fetching and delegates rendering to specialized views.
  */
 export const DashboardPage = () => {
-  const { user, isStudent, isRecruiter, isAdmin, loading: authLoading } = useAuth();
+  const { user, isStudent, isRecruiter, isVerifier, isAdmin, loading: authLoading } = useAuth();
+
+  if (!authLoading && isVerifier) {
+    return <Navigate to="/verifier" replace />;
+  }
 
   const [metrics, setMetrics] = useState(null);
   const [recentEvidence, setRecentEvidence] = useState([]);

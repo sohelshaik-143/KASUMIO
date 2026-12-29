@@ -93,10 +93,12 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (formData) => {
     const data = await authApi.register(formData);
-    localStorage.setItem('kasumio_token', data.token);
-    localStorage.setItem('kasumio_user', JSON.stringify(data.user));
-    setToken(data.token);
-    setUser(data.user);
+    if (data.token) {
+      localStorage.setItem('kasumio_token', data.token);
+      localStorage.setItem('kasumio_user', JSON.stringify(data.user));
+      setToken(data.token);
+      setUser(data.user);
+    }
     return data.user;
   };
 
@@ -128,6 +130,7 @@ export const AuthProvider = ({ children }) => {
   const roleUpper = (user?.role || '').toUpperCase();
   const isStudent = roleUpper === 'STUDENT' || roleUpper === 'ROLE_STUDENT';
   const isRecruiter = roleUpper === 'RECRUITER' || roleUpper === 'ROLE_RECRUITER';
+  const isVerifier = roleUpper === 'VERIFIER' || roleUpper === 'ROLE_VERIFIER';
   const isAdmin = roleUpper === 'ADMIN' || roleUpper === 'ROLE_ADMIN';
 
   return (
@@ -142,6 +145,7 @@ export const AuthProvider = ({ children }) => {
       refreshUser,
       isStudent,
       isRecruiter,
+      isVerifier,
       isAdmin
     }}>
       {children}

@@ -3,6 +3,10 @@ package com.kasumio.auth;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kasumio.auth.dto.LoginRequest;
 import com.kasumio.auth.dto.RegisterRequest;
+import com.kasumio.organization.Organization;
+import com.kasumio.organization.OrganizationApprovalStatus;
+import com.kasumio.organization.OrganizationRepository;
+import com.kasumio.organization.OrganizationType;
 import com.kasumio.user.Role;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,6 +34,9 @@ public class AuthIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private OrganizationRepository organizationRepository;
 
     @Test
     @DisplayName("1. Successful student registration and login with JWT issuance")
@@ -160,5 +167,38 @@ public class AuthIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(shortPassReq)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("6. Security: Public recruiter registration with an existing APPROVED org remains PENDING without JWT")
+    void testRecruiterRegistrationWithApprovedOrgRemainsPending() throws Exception {
+        Organization approvedOrg = organizationRepository.save(new Organization(
+                "Approved Corp",
+                OrganizationType.COMPANY,
+                "https://approved.example.com",
+                OrganizationApprovalStatus.APPROVED
+        ));
+
+        RegisterRequest recruiterReq = new RegisterRequest(
+                "unverified_recruiter@approved.example.com",
+                "strongPassword123",
+                Role.RECRUITER,
+                "Unverified Recruiter",
+                approvedOrg.getId()
+        );
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(recruiterReq)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").value(nullValue()))
+                .andExpect(jsonPath("$.user.status").value("PENDING"))
+                .andExpect(jsonPath("$.user.role").value("RECRUITER"));
+
+        LoginRequest loginReq = new LoginRequest("unverified_recruiter@approved.example.com", "strongPassword123");
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginReq)))
+                .andExpect(status().isForbidden());
     }
 }

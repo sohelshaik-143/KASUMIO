@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 export const KasumoHeader = ({ onToggleMobile }) => {
-  const { user, isStudent, isRecruiter } = useAuth();
+  const { user, isStudent, isRecruiter, isVerifier } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [globalSearch, setGlobalSearch] = useState('');
@@ -50,7 +50,9 @@ export const KasumoHeader = ({ onToggleMobile }) => {
   const handleGlobalSearchSubmit = (e) => {
     e.preventDefault();
     if (!globalSearch.trim()) return;
-    if (isStudent) {
+    if (isVerifier) {
+      navigate('/verifier');
+    } else if (isStudent) {
       navigate(`/student/discover?query=${encodeURIComponent(globalSearch.trim())}`);
     } else {
       navigate(`/recruiter/candidates?query=${encodeURIComponent(globalSearch.trim())}`);

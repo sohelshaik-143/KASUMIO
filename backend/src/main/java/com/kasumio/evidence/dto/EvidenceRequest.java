@@ -1,15 +1,20 @@
 package com.kasumio.evidence.dto;
 
+import com.kasumio.evidence.EvidenceSourceType;
 import com.kasumio.evidence.EvidenceType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.hibernate.validator.constraints.URL;
 
+import java.util.List;
+
 public class EvidenceRequest {
 
-    @NotNull(message = "Skill ID is required")
     private Long skillId;
+
+    private List<Long> skillIds;
 
     @NotBlank(message = "Title is required")
     @Size(max = 255, message = "Title cannot exceed 255 characters")
@@ -25,6 +30,18 @@ public class EvidenceRequest {
 
     @NotNull(message = "Evidence type is required")
     private EvidenceType evidenceType;
+
+    private EvidenceSourceType sourceType;
+
+    @Size(max = 64, message = "Commit SHA cannot exceed 64 characters")
+    private String commitSha;
+
+    @Size(max = 2000, message = "Contribution declaration cannot exceed 2000 characters")
+    private String contributionDeclaration;
+
+    @Size(max = 255, message = "Screenshot key cannot exceed 255 characters")
+    @Pattern(regexp = "^$|^[a-zA-Z0-9._-]+$", message = "Invalid screenshot key format")
+    private String screenshotKey;
 
     public EvidenceRequest() {}
 
@@ -75,4 +92,15 @@ public class EvidenceRequest {
     public void setEvidenceType(EvidenceType evidenceType) {
         this.evidenceType = evidenceType;
     }
+
+    public EvidenceSourceType getSourceType() { return sourceType; }
+    public void setSourceType(EvidenceSourceType sourceType) { this.sourceType = sourceType; }
+    public String getCommitSha() { return commitSha; }
+    public void setCommitSha(String commitSha) { this.commitSha = commitSha; }
+    public String getContributionDeclaration() { return contributionDeclaration; }
+    public void setContributionDeclaration(String contributionDeclaration) { this.contributionDeclaration = contributionDeclaration; }
+    public List<Long> getSkillIds() { return skillIds; }
+    public void setSkillIds(List<Long> skillIds) { this.skillIds = skillIds; }
+    public String getScreenshotKey() { return screenshotKey; }
+    public void setScreenshotKey(String screenshotKey) { this.screenshotKey = screenshotKey; }
 }

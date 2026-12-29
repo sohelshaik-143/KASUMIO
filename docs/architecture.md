@@ -6,7 +6,7 @@
 
 ## 1. Context & Constraints
 
-- **Codebase & Schema:** Single Spring Boot 3.3.x application (~22.6k LOC Java) backed by a single MySQL 8.0 schema (Flyway `V1`–`V19`+) with cross-entity foreign keys (`users`, `organizations`, `students`, `opportunities`, `evidence`, `verifications`, `assessment_attempts`).
+- **Codebase & Schema:** Single Spring Boot 3.3.x application backed by a single MySQL 8.0 schema (Flyway `V1`–`V26`) with cross-entity foreign keys (`users`, `organizations`, `students`, `opportunities`, `evidence`, `evidence_skills`, `evidence_versions`, `verifications`, `verification_cases`, `verification_decisions`, `assessment_attempts`).
 - **Runtime Budget:** Free-tier 512 MB RAM container target (`Dockerfile` JVM flags) and HikariCP connection pool of `5`. Running 11 separate JVMs would exceed memory and connection budgets immediately, and splitting the relational schema would introduce high-risk distributed data migrations and eventual-consistency bugs.
 
 ---

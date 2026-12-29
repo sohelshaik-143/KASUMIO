@@ -75,10 +75,12 @@ export const VerificationPage = () => {
 
     try {
       setSubmittingAction(true);
-      await evidenceApi.submitDecision(selectedRequest.id, {
-        status: actionType === 'VERIFY' ? 'VERIFIED' : 'REJECTED',
-        comment: recruiterComment.trim() || undefined,
-      });
+      const comment = recruiterComment.trim() || undefined;
+      if (actionType === 'VERIFY') {
+        await evidenceApi.verifyRequest(selectedRequest.id, comment);
+      } else {
+        await evidenceApi.rejectRequest(selectedRequest.id, comment);
+      }
 
       setAlert({
         type: 'success',
@@ -96,13 +98,13 @@ export const VerificationPage = () => {
   };
 
   const filteredQueue = queue.filter((item) => {
-    if (filter === 'PENDING') return item.status === 'PENDING';
+    if (filter === 'REQUESTED') return item.status === 'REQUESTED';
     if (filter === 'VERIFIED') return item.status === 'VERIFIED';
     if (filter === 'REJECTED') return item.status === 'REJECTED';
     return true;
   });
 
-  const pendingCount = queue.filter((i) => i.status === 'PENDING').length;
+  const pendingCount = queue.filter((i) => i.status === 'REQUESTED').length;
   const verifiedCount = queue.filter((i) => i.status === 'VERIFIED').length;
   const rejectedCount = queue.filter((i) => i.status === 'REJECTED').length;
 
@@ -142,7 +144,7 @@ export const VerificationPage = () => {
       <div className="flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Verification queue filter">
         {[
           { key: 'ALL', label: `All (${queue.length})` },
-          { key: 'PENDING', label: `Pending (${pendingCount})` },
+          { key: 'REQUESTED', label: `Pending (${pendingCount})` },
           { key: 'VERIFIED', label: `Verified (${verifiedCount})` },
           { key: 'REJECTED', label: `Rejected (${rejectedCount})` },
         ].map((tab) => (

@@ -58,8 +58,17 @@ export const RegisterPage = () => {
         ...(formData.role === 'RECRUITER' ? { organizationName: formData.organizationName.trim() } : {}),
       };
 
-      await register(payload);
-      navigate('/', { replace: true });
+      const createdUser = await register(payload);
+      if (createdUser?.status === 'PENDING') {
+        navigate('/login', {
+          replace: true,
+          state: {
+            notice: 'Recruiter account created. It is pending administrator approval before you can sign in.',
+          },
+        });
+      } else {
+        navigate('/', { replace: true });
+      }
     } catch (err) {
       let msg = 'Registration failed. Please check your information.';
       if (err.response?.data) {

@@ -5,11 +5,16 @@ import com.kasumio.evidence.dto.EvidenceResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/evidence")
@@ -63,5 +68,23 @@ public class EvidenceController {
     @Operation(summary = "List unverified evidence for verifiers (Recruiters / Admins)")
     public ResponseEntity<List<EvidenceResponse>> getPendingVerificationEvidence() {
         return ResponseEntity.ok(evidenceService.getPendingVerificationEvidence());
+    }
+
+    @PostMapping(value = "/screenshot", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Upload a validated evidence screenshot (JPG, PNG, WebP up to 5MB)")
+    public ResponseEntity<Map<String, String>> uploadScreenshot(@RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(evidenceService.uploadScreenshot(file));
+    }
+
+    @GetMapping("/screenshots/{key}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('STUDENT', 'RECRUITER', 'VERIFIER', 'ADMIN')")
+    @Operation(summary = "Retrieve an evidence screenshot (authorized viewers only)")
+    public ResponseEntity<byte[]> getScreenshot(@PathVariable String key) {
+        var resource = evidenceService.loadAuthorizedScreenshot(key);
+        return ResponseEntity.ok()
+                .contentType(resource.mediaType())
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+                .body(resource.bytes());
     }
 }

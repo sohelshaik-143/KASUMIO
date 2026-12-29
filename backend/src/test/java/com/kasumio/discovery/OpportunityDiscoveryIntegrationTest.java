@@ -76,7 +76,16 @@ public class OpportunityDiscoveryIntegrationTest {
                 userRepository.save(u);
             }
         });
-        return objectMapper.readTree(res).get("token").asText();
+        com.fasterxml.jackson.databind.JsonNode node = objectMapper.readTree(res);
+        if (node.hasNonNull("token")) {
+            return node.get("token").asText();
+        }
+        String loginRes = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new com.kasumio.auth.dto.LoginRequest(email, "password123"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(loginRes).get("token").asText();
     }
 
     private void addEvidence(String token, Long skillId, String title, String url) throws Exception {

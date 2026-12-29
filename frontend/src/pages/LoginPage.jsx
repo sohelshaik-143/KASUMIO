@@ -14,6 +14,7 @@ export const LoginPage = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [infoMessage, setInfoMessage] = useState(location.state?.notice || null);
 
   const from = location.state?.from?.pathname || '/';
 
@@ -64,6 +65,7 @@ export const LoginPage = () => {
             </p>
           </div>
 
+          <Alert type="info" message={infoMessage} onClose={() => setInfoMessage(null)} />
           <Alert type="error" message={error} onClose={() => setError(null)} />
 
           <form onSubmit={handleSubmit} className="space-y-4">

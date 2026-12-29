@@ -1,5 +1,6 @@
 package com.kasumio.auth;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -72,6 +73,27 @@ public class SecurityConfig {
     }
 
     @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
+        FilterRegistrationBean<JwtAuthenticationFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setEnabled(false);
+        return reg;
+    }
+
+    @Bean
+    public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
+        FilterRegistrationBean<RateLimitFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setEnabled(false);
+        return reg;
+    }
+
+    @Bean
+    public FilterRegistrationBean<AdminFirewallFilter> adminFirewallFilterRegistration(AdminFirewallFilter filter) {
+        FilterRegistrationBean<AdminFirewallFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setEnabled(false);
+        return reg;
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         boolean isDevOrLocal = Arrays.stream(environment.getActiveProfiles())
                 .anyMatch(p -> "local".equalsIgnoreCase(p) || "dev".equalsIgnoreCase(p) || "test".equalsIgnoreCase(p));
@@ -105,8 +127,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> {
                 // Allow all preflight OPTIONS requests from CORS
                 auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
-                // Static uploads (avatars, attachments)
-                auth.requestMatchers("/uploads/**").permitAll();
+                // Static public avatars only (case-attachments require authentication)
+                auth.requestMatchers("/uploads/avatars/**").permitAll();
                 // Public auth endpoints
                 auth.requestMatchers("/api/auth/**").permitAll();
                 // Multi-step admin auth endpoints (enforced by JwtAuthenticationFilter + AdminAuthController)
@@ -123,7 +145,6 @@ public class SecurityConfig {
                 // Public read-only taxonomy endpoints
                 auth.requestMatchers(HttpMethod.GET, "/api/skills/**").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/discovery/technologies/**").permitAll();
-                auth.requestMatchers(HttpMethod.GET, "/api/discovery/candidates").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/evidence-templates/**").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/organizations/**").permitAll();
                 // Admin-only management
@@ -133,6 +154,8 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.POST, "/api/organizations").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.POST, "/api/organizations/*/approve").hasRole("ADMIN");
                 auth.requestMatchers(HttpMethod.GET, "/api/organizations/pending").hasRole("ADMIN");
+                // Verifier-only endpoints (independent human verification)
+                auth.requestMatchers("/api/verifier/**").hasRole("VERIFIER");
                 // Verification endpoints (Recruiter or Admin)
                 auth.requestMatchers(HttpMethod.POST, "/api/evidence/*/verify").hasAnyRole("RECRUITER", "ADMIN");
                 auth.requestMatchers(HttpMethod.GET, "/api/evidence/pending-verification").hasAnyRole("RECRUITER", "ADMIN");
@@ -141,8 +164,8 @@ public class SecurityConfig {
                 auth.anyRequest().denyAll();
             })
             .addFilterBefore(adminFirewallFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
@@ -180,7 +203,7 @@ public class SecurityConfig {
 
         configuration.setAllowedOrigins(allowedOrigins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"));
-        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers"));
+        configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept", "X-Requested-With", "Origin", "Access-Control-Request-Method", "Access-Control-Request-Headers", "X-XSRF-TOKEN"));
         configuration.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);

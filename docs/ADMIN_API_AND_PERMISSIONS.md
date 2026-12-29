@@ -50,7 +50,7 @@ All endpoints require `ROLE_ADMIN` plus the specific permission checked via `@Pr
 
 1. Set `SPRING_PROFILES_ACTIVE=prod` and provide a strong 256-bit+ `JWT_SECRET`.
 2. Set `FRONTEND_URL` to the exact production origin(s) (startup fails in `prod` if absent).
-3. Set `KASUMIO_BOOTSTRAP_OWNER_EMAIL` and `KASUMIO_BOOTSTRAP_OWNER_PASSWORD` (>= 10 chars) for first-time `PLATFORM_OWNER` provisioning, then remove after first login and MFA enrollment.
+3. Set `ADMIN_OWNER_EMAIL`, `ADMIN_BOOTSTRAP_EMAIL`, and `ADMIN_BOOTSTRAP_PASSWORD` (>= 12 chars) for first-time `PLATFORM_OWNER` provisioning, then remove `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` after first login and WebAuthn/MFA enrollment (keep `ADMIN_OWNER_EMAIL` set on every boot).
 4. Keep `CODE_EXECUTION_ENABLED=false` unless an isolated external `code-judge` container is configured.
 5. Configure Cloudflare in front with bot protection and Turnstile on `/register` and login failures.
-6. Verify `spring.jpa.hibernate.ddl-auto=validate` and Flyway `V20`/`V21` applied cleanly.
+6. Verify `spring.jpa.hibernate.ddl-auto=validate` and Flyway `V1`–`V26` applied cleanly.

@@ -74,4 +74,25 @@ public class CodeJudgeTest {
         CodeJudge external = config.codeJudge("external", "http://localhost:2358", "key", mapper);
         assertThat(external).isInstanceOf(ExternalHttpCodeJudge.class);
     }
+
+    @Test
+    @DisplayName("5. IsolatedCodeExecutionEngine fails closed without an available external judge and never executes locally")
+    void testExecutionEngineFailsClosedWithoutJudge() {
+        com.kasumio.assessment.IsolatedCodeExecutionEngine disabledEngine =
+                new com.kasumio.assessment.IsolatedCodeExecutionEngine(new DisabledCodeJudge());
+        assertThat(disabledEngine.isEnabled()).isFalse();
+
+        com.kasumio.assessment.IsolatedCodeExecutionEngine.ExecutionResult res =
+                disabledEngine.execute("python", "import os; os.system('whoami')", "", 2000);
+        assertThat(res.isSuccess()).isFalse();
+        assertThat(res.getExitCode()).isEqualTo(503);
+        assertThat(res.getStderr()).contains("unavailable");
+
+        com.kasumio.assessment.IsolatedCodeExecutionEngine fakeEngine =
+                new com.kasumio.assessment.IsolatedCodeExecutionEngine(new FakeCodeJudge());
+        assertThat(fakeEngine.isEnabled()).isTrue();
+        com.kasumio.assessment.IsolatedCodeExecutionEngine.ExecutionResult passRes =
+                fakeEngine.execute("python", "print('ok')", "", 2000);
+        assertThat(passRes.isSuccess()).isTrue();
+    }
 }

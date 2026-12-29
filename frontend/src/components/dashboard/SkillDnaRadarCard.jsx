@@ -14,29 +14,39 @@ export const SkillDnaRadarCard = ({ evidence = [], skills = [] }) => {
     { name: 'Backend Development', color: '#2563EB' },
   ];
 
-  // Dynamically compute scores from user's actual uploaded evidence
+  // Compute scores strictly from the user's actual evidence (0% when no matching evidence exists)
   const skillsList = baseSkills.map((base) => {
     if (!hasEvidence) {
-      return { ...base, score: 0 };
+      return { ...base, score: 0, reason: 'No evidence submitted yet' };
     }
 
-    // Find evidence matching this skill
     const matching = evidence.filter((e) => {
       const sName = (e.skillName || '').toLowerCase();
-      const title = (e.title || '').toLowerCase();
+      const sCat = (e.skillCategory || '').toLowerCase();
       const bName = base.name.toLowerCase();
-      return sName.includes(bName) || title.includes(bName) || (bName === 'database' && (sName.includes('sql') || title.includes('sql')));
+      return (
+        sName === bName ||
+        sName.includes(bName) ||
+        sCat === bName ||
+        (bName === 'database' && (sName.includes('sql') || sCat.includes('database')))
+      );
     });
 
     if (matching.length === 0) {
-      // If user has other uploaded evidence, assign modest baseline proportional to total evidence
-      return { ...base, score: Math.min(35, evidence.length * 10) };
+      return { ...base, score: 0, reason: 'No evidence submitted yet' };
     }
 
     const verifiedCount = matching.filter((e) => e.verified).length;
     const totalCount = matching.length;
-    const calculatedScore = Math.min(100, 40 + verifiedCount * 30 + totalCount * 20);
-    return { ...base, score: calculatedScore };
+    // Self-reported items: +15% each (capped at 30%); Verified items: +35% each (capped at 70%)
+    const unverifiedPts = Math.min(30, totalCount * 15);
+    const verifiedPts = Math.min(70, verifiedCount * 35);
+    const calculatedScore = Math.min(100, unverifiedPts + verifiedPts);
+    const reason =
+      verifiedCount === 0
+        ? `${totalCount} unverified (${unverifiedPts}%) · needs verification`
+        : `${verifiedCount}/${totalCount} verified (+${verifiedPts}% verified, +${unverifiedPts}% submitted)`;
+    return { ...base, score: calculatedScore, reason };
   });
 
   // Calculate polygon points dynamically:
@@ -150,6 +160,9 @@ export const SkillDnaRadarCard = ({ evidence = [], skills = [] }) => {
                   style={{ width: `${skill.score}%`, backgroundColor: skill.color }}
                 />
               </div>
+              <p className="text-[10px] text-slate-500 leading-tight">
+                {skill.reason}
+              </p>
             </div>
           ))}
         </div>

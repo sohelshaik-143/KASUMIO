@@ -4,6 +4,8 @@ import com.kasumio.skill.Skill;
 import com.kasumio.student.Student;
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "evidence")
@@ -37,11 +39,31 @@ public class Evidence {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(nullable = false)
+    private boolean archived = false;
+
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
+    @Column(name = "screenshot_key", length = 255)
+    private String screenshotKey;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "evidence_skills",
+            joinColumns = @JoinColumn(name = "evidence_id"),
+            inverseJoinColumns = @JoinColumn(name = "skill_id")
+    )
+    private Set<Skill> skills = new LinkedHashSet<>();
+
     public Evidence() {}
 
     public Evidence(Student student, Skill skill, String title, String description, String evidenceUrl, EvidenceType evidenceType) {
         this.student = student;
         this.skill = skill;
+        if (skill != null) {
+            this.skills.add(skill);
+        }
         this.title = title;
         this.description = description;
         this.evidenceUrl = evidenceUrl;
@@ -112,4 +134,25 @@ public class Evidence {
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
     }
+
+    public String getScreenshotKey() {
+        return screenshotKey;
+    }
+
+    public void setScreenshotKey(String screenshotKey) {
+        this.screenshotKey = screenshotKey;
+    }
+
+    public Set<Skill> getSkills() {
+        return skills;
+    }
+
+    public void setSkills(Set<Skill> skills) {
+        this.skills = skills != null ? skills : new LinkedHashSet<>();
+    }
+
+    public boolean isArchived() { return archived; }
+    public void setArchived(boolean archived) { this.archived = archived; }
+    public Instant getArchivedAt() { return archivedAt; }
+    public void setArchivedAt(Instant archivedAt) { this.archivedAt = archivedAt; }
 }
